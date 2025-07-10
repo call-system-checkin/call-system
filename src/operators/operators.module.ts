@@ -1,9 +1,19 @@
 import { Module } from '@nestjs/common';
 import { OperatorsController } from './operators.controller';
 import { OperatorsService } from './operators.service';
+import { MongooseModule } from '@nestjs/mongoose';
+import { Operator, OperatorSchema } from './schema/operators.schema';
+import { OperatorBrowser, OperatorBrowserSchema } from 'src/operators-broswer/schema/operators.schema';
 
 @Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Operator.name, schema: OperatorSchema },
+      { name: OperatorBrowser.name, schema: OperatorBrowserSchema }
+    ]),
+  ],
   controllers: [OperatorsController],
-  providers: [OperatorsService]
+  providers: [OperatorsService],
+  exports: [OperatorsService],
 })
 export class OperatorsModule {}
