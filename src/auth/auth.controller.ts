@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Body, Get, UseGuards, Request, Headers } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterOperatorDto, RegisterGuestDto } from './dtos/register.dto';
 import { LoginOperatorDto, LoginGuestDto, RefreshTokenDto, UpdateFcmTokenDto } from './dtos/login.dto';
@@ -24,10 +24,14 @@ export class AuthController {
 
   @Post('login/operator')
   async loginOperator(
-    @Body() body: { email: string; password: string; fcmToken?: string }
+    @Body() loginOperatorDto: LoginOperatorDto,
+    @Body('fcmToken') fcmToken?: string, // Extract FCM token from the request body
+    @Headers('user-agent') userAgent?: string, // Extract user-agent from headers
   ) {
-    const { email, password, fcmToken } = body;
-    return this.authService.loginOperator({ email, password }, fcmToken);
+    console.log(`🔄 Received login request for email: ${loginOperatorDto.email}`);
+    console.log(`🔄 Received FCM token: ${fcmToken}`);
+
+    return this.authService.loginOperator(loginOperatorDto, fcmToken, userAgent);
   }
 
   @Post('login/guest')

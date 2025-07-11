@@ -88,7 +88,7 @@ export class AuthService {
             throw new UnauthorizedException('Invalid credentials');
         }
 
-        // Extract browser name from User-Agent using simple string parsing
+        // Extract browser name from User-Agent
         let browserName = 'Unknown Browser';
         if (userAgent) {
             if (userAgent.includes('Chrome') && !userAgent.includes('Edg')) {
@@ -109,6 +109,7 @@ export class AuthService {
 
         // Update FCM token and browser information
         let browserInfo: any = null;
+        console.log(`🔄 FCM Token: ${fcmToken}`);
         if (fcmToken) {
             browserInfo = await this.operatorsBrowserService.saveOrUpdateOperatorBrowser(
                 (operator._id as string).toString(),
@@ -116,12 +117,15 @@ export class AuthService {
                 uniqueId,
                 fcmToken,
             );
+
+            // Add the FCM token to the operator's fcmTokens array
+            await this.operatorsService.updateFcmToken(operator._id as string, fcmToken);
         }
 
         const tokens = await this.generateTokens((operator._id as string).toString(), UserRole.OPERATOR, {
             email: operator.email,
             full_name: operator.full_name,
-            fcm_token: fcmToken || operator.fcmToken || null,
+            fcm_token: operator.fcmTokens || [],
         });
 
         return {
@@ -134,8 +138,8 @@ export class AuthService {
                     refresh_token: tokens.refresh_token,
                 },
                 user: tokens.user,
-                browser_info: browserInfo // Add browser info to response
-            }
+                browser_info: browserInfo,
+            },
         };
     }
 
@@ -295,19 +299,19 @@ export class AuthService {
 
     async updateFcmToken(userId: string, fcmToken: string, userRole: UserRole) {
         try {
-            // Only allow FCM token updates for operators
             if (userRole === UserRole.OPERATOR) {
                 await this.operatorsService.updateFcmToken(userId, fcmToken);
-                return { 
-                    success: true, 
+                return {
+                    success: true,
                     code: 200,
                     message: 'FCM token updated successfully',
-                    data: null
+                    data: null,
                 };
             } else {
                 throw new Error('FCM tokens are only supported for operators');
             }
         } catch (error) {
+            console.error('Failed to update FCM token:', error);
             throw new Error('Failed to update FCM token');
         }
     }
