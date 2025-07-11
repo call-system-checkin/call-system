@@ -41,4 +41,17 @@ export class OperatorsBrowserService {
     const browsers = await this.operatorBrowserModel.find({ operator_id: operatorId });
     return browsers.map(browser => browser.fcm_token).filter((token): token is string => typeof token === 'string'); // Filter out null/undefined tokens
   }
+
+  async removeInvalidFcmToken(operatorId: string, fcmToken: string): Promise<void> {
+    try {
+      console.log(`🔄 Removing invalid FCM token for operator ID: ${operatorId}`);
+      await this.operatorBrowserModel.updateOne(
+        { operatorId },
+        { $pull: { fcmTokens: fcmToken } }, // Remove the invalid token from the fcmTokens array
+      );
+      console.log(`✅ Invalid FCM token removed successfully for operator ID: ${operatorId}`);
+    } catch (error) {
+      console.error(`❌ Failed to remove invalid FCM token for operator ID: ${operatorId}`, error.message);
+    }
+  }
 }

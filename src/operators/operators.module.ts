@@ -14,6 +14,6 @@ import { OperatorBrowser, OperatorBrowserSchema } from 'src/operators-broswer/sc
   ],
   controllers: [OperatorsController],
   providers: [OperatorsService],
-  exports: [OperatorsService],
+  exports: [OperatorsService], // Export OperatorsService so it can be used in other modules
 })
 export class OperatorsModule {}

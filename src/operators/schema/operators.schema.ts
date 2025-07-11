@@ -16,8 +16,8 @@ export class Operator extends Document {
   @Prop()
   google_id?: string; // For Google OAuth integration
 
-  @Prop()
-  fcmToken?: string;
+  @Prop({ type: [String], default: [] }) // Add fcmTokens array
+  fcmTokens: string[];
 }
 
 export const OperatorSchema = SchemaFactory.createForClass(Operator);

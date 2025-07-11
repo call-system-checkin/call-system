@@ -23,11 +23,17 @@ export class OperatorsService {
   }
 
   async updateFcmToken(operatorId: string, fcmToken: string): Promise<void> {
-    await this.operatorModel.findByIdAndUpdate(
-      operatorId,
-      { fcmToken },
-      { new: true },
-    ).exec();
+    try {
+      console.log(`🔄 Updating FCM token for operator ID: ${operatorId}`);
+      await this.operatorModel.updateOne(
+        { _id: operatorId },
+        { $addToSet: { fcmTokens: fcmToken } }, // Add the token to the fcmTokens array
+      );
+      console.log(`✅ FCM token updated successfully for operator ID: ${operatorId}`);
+    } catch (error) {
+      console.error(`❌ Failed to update FCM token for operator ID: ${operatorId}`, error.message);
+      throw new Error('Failed to update FCM token');
+    }
   }
 
   async findAll(): Promise<Operator[]> {
@@ -40,5 +46,26 @@ export class OperatorsService {
 
   async delete(id: string): Promise<Operator | null> {
     return this.operatorModel.findByIdAndDelete(id).exec();
+  }
+
+  async findByParticipantSid(participantSid: string): Promise<Operator | null> {
+    try {
+      console.log(`🔍 Resolving operator for ParticipantSid: ${participantSid}`);
+      return await this.operatorModel.findOne({ participantSid }).exec();
+    } catch (error) {
+      console.error(`❌ Error resolving operator for ParticipantSid: ${participantSid}`, error.message);
+      return null;
+    }
+  }
+
+  async resolveParticipantSidToOperatorId(participantSid: string): Promise<string | null> {
+    try {
+      console.log(`🔍 Resolving operator ID for ParticipantSid: ${participantSid}`);
+      const operator: Operator | null = await this.operatorModel.findOne({ participantSid }).exec();
+      return operator && operator._id ? operator._id.toString() : null;
+    } catch (error) {
+      console.error(`❌ Error resolving operator ID for ParticipantSid: ${participantSid}`, error.message);
+      return null;
+    }
   }
 }
