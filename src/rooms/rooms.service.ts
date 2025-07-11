@@ -12,4 +12,8 @@ export class RoomsService {
   generateAccessToken(identity: string, roomName: string): string {
     return this.twilioService.generateAccessToken(identity, roomName);
   }
+
+  async checkOperatorAvailability(event: { operatorId: string; roomName: string; language: string }): Promise<any> {
+    return this.twilioService.checkOperatorAvailability(event);
+  }
 }

@@ -24,6 +24,21 @@ export class RoomsController {
     const operatorToken = this.roomsService.generateAccessToken(operatorId, roomName);
     const guestToken = this.roomsService.generateAccessToken(guestId, roomName);
 
+    // Check operator availability
+    const operatorAvailability = await this.roomsService.checkOperatorAvailability({
+      operatorId, // Pass the correct operator ID
+      roomName,
+      language: ''
+    });
+
+    if (!operatorAvailability.success || operatorAvailability.availableOperators.length === 0) {
+      console.warn('No available operators to notify');
+      return {
+        success: false,
+        message: 'No available operators to notify',
+      };
+    }
+
     return {
       success: true,
       room,
@@ -31,6 +46,7 @@ export class RoomsController {
         operatorToken,
         guestToken,
       },
+      operatorAvailability,
     };
   }
 }
