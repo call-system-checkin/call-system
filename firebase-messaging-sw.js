@@ -39,8 +39,8 @@ messaging.onBackgroundMessage((payload) => {
   
   const notificationOptions = {
     body: body,
-    icon: '/icon-192x192.png', // Add your app icon path
-    badge: '/badge-72x72.png', // Add your badge icon path
+    icon: '/image.png', // Add your app icon path
+    badge: '/image.png', // Add your badge icon path
     data: payload.data || {},
     tag: 'fcm-notification', // Prevent duplicate notifications
     requireInteraction: true, // Keep notification visible until user interacts
@@ -81,7 +81,7 @@ self.addEventListener('notificationclick', (event) => {
       }
       // If no window is open, open a new one
       if (clients.openWindow) {
-        return clients.openWindow('/dashboard');
+        return clients.openWindow('/doshboard'); 
       }
     })
   );
