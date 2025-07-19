@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, UseGuards, Request, Headers } from '@nestjs/common';
+import { Controller, Post, Body, Get, UseGuards, Request, Headers, BadRequestException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterOperatorDto, RegisterGuestDto } from './dtos/register.dto';
 import { LoginOperatorDto, LoginGuestDto, RefreshTokenDto, UpdateFcmTokenDto } from './dtos/login.dto';
@@ -18,8 +18,31 @@ export class AuthController {
   }
 
   @Post('register/guest')
-  async registerGuest(@Body() registerGuestDto: RegisterGuestDto) {
-    return this.authService.registerGuest(registerGuestDto);
+  async registerGuest(@Body() body: {
+    full_name: string;
+    email: string;
+    password: string;
+    phone?: string;
+    preferred_language: string;
+    company_name?: string;
+  }) {
+    try {
+      // Map incoming body to RegisterGuestDto
+      const registerGuestDto = {
+        name: body.full_name,
+        email: body.email,
+        language: body.preferred_language,
+        // Add other fields if needed, e.g. deviceId
+      };
+      const guest = await this.authService.registerGuest(registerGuestDto);
+      return {
+        success: true,
+        message: 'Guest account created successfully',
+        data: guest
+      };
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
   }
 
   @Post('login/operator')
@@ -35,8 +58,23 @@ export class AuthController {
   }
 
   @Post('login/guest')
-  async loginGuest(@Body() loginGuestDto: LoginGuestDto) {
-    return this.authService.loginGuest(loginGuestDto);
+  async loginGuest(@Body() body: { email: string; password: string }) {
+    try {
+      // Create LoginGuestDto with the correct properties
+      const loginGuestDto: LoginGuestDto = {
+        email: body.email,
+        password: body.password
+      };
+      
+      const result = await this.authService.loginGuest(body.email, body.password, loginGuestDto);
+      return {
+        success: true,
+        message: 'Guest login successful',
+        data: result
+      };
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
   }
 
   @Post('refresh')
@@ -93,3 +131,5 @@ export class AuthController {
     return { message: 'Admin only endpoint', user };
   }
 }
+  
+

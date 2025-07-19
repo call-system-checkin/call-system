@@ -10,11 +10,20 @@ export class LoginOperatorDto {
 }
 
 export class LoginGuestDto {
-  @IsString()
-  name: string;
+  @IsEmail()
+  email: string;
 
   @IsString()
-  language: string;
+  @MinLength(6)
+  password: string;
+
+  @IsString()
+  @IsOptional()
+  name?: string;
+
+  @IsString()
+  @IsOptional()
+  language?: string;
 }
 
 export class RefreshTokenDto {

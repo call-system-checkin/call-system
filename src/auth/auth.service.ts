@@ -143,8 +143,9 @@ export class AuthService {
         };
     }
 
-    async loginGuest(loginGuestDto: LoginGuestDto) {
-        const guest = await this.guestService.findOrCreate(loginGuestDto);
+    async loginGuest(email: string, password: string, loginGuestDto: LoginGuestDto) {
+        const { name = '', language } = loginGuestDto;
+        const guest = await this.guestService.findOrCreate({ name, language });
 
         const tokens = await this.generateTokens((guest._id as string).toString(), UserRole.USER, {
             name: guest.name,
