@@ -63,11 +63,3 @@ export class TwilioController {
 }
 
 
-  
-
-    
-
-function handleWebhookAvailability(arg0: any, body: any, any: any) {
-  throw new Error('Function not implemented.');
-}
-

@@ -4,11 +4,12 @@ import { Twilio } from 'twilio';
 import * as AccessToken from 'twilio/lib/jwt/AccessToken';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { WebhookEvent } from './schema/webhook-event.schema'; // Assume schema exists
-import { Operator } from '../../operators/schema/operators.schema'; // Adjust the path as needed
+import { WebhookEvent } from './schema/webhook-event.schema';
+import { Operator } from '../../operators/schema/operators.schema';
 import axios from 'axios';
 import { OperatorsBrowserService } from '../../operators-broswer/operators-broswer.service';
 import { FcmService } from '../fcm/fcm.service';
+import { OperatorsService } from '../../operators/operators.service';
 
 
 @Injectable()
@@ -18,18 +19,40 @@ export class TwilioService {
   constructor(
     private readonly configService: ConfigService,
     @InjectModel(WebhookEvent.name) private readonly webhookEventModel: Model<WebhookEvent>,
-    @InjectModel(Operator.name) private readonly operatorModel: Model<Operator>, // Inject the operator model
+    @InjectModel(Operator.name) private readonly operatorModel: Model<Operator>,
     private readonly operatorsBrowserService: OperatorsBrowserService,
     private readonly fcmService: FcmService,
+    private readonly operatorsService: OperatorsService,
   ) {
     const accountSid = this.configService.get<string>('TWILIO_ACCOUNT_SID');
     const authToken = this.configService.get<string>('TWILIO_AUTH_TOKEN');
+    const apiKeySid = this.configService.get<string>('TWILIO_API_KEY_SID');
+    const apiKeySecret = this.configService.get<string>('TWILIO_API_KEY_SECRET');
 
-    if (!accountSid || !authToken) {
-      throw new InternalServerErrorException('Twilio credentials are missing');
-    }
+    // console.log('🔧 [TwilioService] Initializing with credentials:');
+    // console.log('Account SID:', accountSid ? `${accountSid.substring(0, 10)}...` : '❌ MISSING');
+    // console.log('Auth Token:', authToken ? `${authToken.substring(0, 10)}...` : '❌ MISSING');
+    // console.log('API Key SID:', apiKeySid ? `${apiKeySid.substring(0, 10)}...` : '❌ MISSING');
+    // console.log('API Key Secret:', apiKeySecret ? `${apiKeySecret.substring(0, 10)}...` : '❌ MISSING');
+
+    // Verify the exact values match what we expect
+    // console.log('🔍 [TwilioService] Expected Account SID starts with: ACb8b06890...');
+    // console.log('🔍 [TwilioService] Expected API Key SID starts with: SK70ac7b06...');
+    // console.log('🔍 [TwilioService] Actual Account SID:', accountSid === 'ACb8b0689050b4f4cffbf872de5dcf0613' ? '✅ MATCH' : '❌ MISMATCH');
+    // console.log('🔍 [TwilioService] Actual API Key SID:', apiKeySid === 'SK70ac7b0605222fa9d83a92374fbec30b' ? '✅ MATCH' : '❌ MISMATCH');
+
+    // if (!accountSid || !authToken) {
+    //   throw new InternalServerErrorException('Twilio basic credentials are missing');
+    // }
+
+    // if (!apiKeySid || !apiKeySecret) {
+    //   console.error('❌ [TwilioService] Missing API Key credentials - tokens will fail to generate');
+    //   console.error('Please set TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET in your .env file');
+    //   throw new InternalServerErrorException('Twilio API key credentials are missing');
+    // }
 
     this.twilioClient = new Twilio(accountSid, authToken);
+    console.log('✅ [TwilioService] Twilio client initialized successfully');
   }
 
   async createRoom(roomName: string): Promise<any> {
@@ -37,6 +60,7 @@ export class TwilioService {
       const room = await this.twilioClient.video.v1.rooms.create({
         uniqueName: roomName,
         type: 'group',
+        maxParticipants: 2, // <-- Increase this as needed
         recordParticipantsOnConnect: false,
         enableTurn: true,
         statusCallback: 'http://localhost:3000/twilio/webhook', // Updated for local testing
@@ -58,19 +82,46 @@ export class TwilioService {
       const apiKeySid = this.configService.get<string>('TWILIO_API_KEY_SID');
       const apiKeySecret = this.configService.get<string>('TWILIO_API_KEY_SECRET');
 
+      console.log('🎫 [TwilioService] Generating access token for:', { identity, roomName });
+      console.log('🔑 [TwilioService] Using Account SID:', accountSid ? `${accountSid.substring(0, 10)}...` : '❌ MISSING');
+      console.log('🔑 [TwilioService] Using API Key SID:', apiKeySid ? `${apiKeySid.substring(0, 10)}...` : '❌ MISSING');
+
       if (!apiKeySid || !apiKeySecret || !accountSid) {
+        console.error('❌ [TwilioService] Missing required credentials for token generation');
+        console.error('Account SID:', accountSid ? 'SET' : 'MISSING');
+        console.error('API Key SID:', apiKeySid ? 'SET' : 'MISSING');
+        console.error('API Key Secret:', apiKeySecret ? 'SET' : 'MISSING');
         throw new InternalServerErrorException('Twilio API key credentials are not properly configured');
       }
 
-      const token = new AccessToken(accountSid, apiKeySid, apiKeySecret, { identity });
+      // Create the access token with a 1 hour expiration
+      const token = new AccessToken(accountSid, apiKeySid, apiKeySecret, { 
+        identity,
+        ttl: 3600 // 1 hour
+      });
 
+      // Create a video grant for the specific room
       const videoGrant = new AccessToken.VideoGrant({ room: roomName });
       token.addGrant(videoGrant);
 
-      return token.toJwt();
+      const jwt = token.toJwt();
+      
+      // Validate the generated token
+      if (!jwt || !jwt.startsWith('eyJ')) {
+        console.error('❌ [TwilioService] Generated token is invalid format:', jwt);
+        throw new InternalServerErrorException('Generated token has invalid format');
+      }
+
+      console.log('✅ [TwilioService] Successfully generated JWT token:');
+      console.log('Token length:', jwt.length);
+      console.log('Token preview:', jwt.substring(0, 50) + '...');
+      console.log('Token ends with:', '...' + jwt.substring(jwt.length - 20));
+      
+      return jwt;
     } catch (error) {
-      console.error('Error generating Twilio access token:', error.message);
-      throw new InternalServerErrorException('Failed to generate access token');
+      console.error('❌ [TwilioService] Error generating Twilio access token:', error.message);
+      console.error('❌ [TwilioService] Full error:', error);
+      throw new InternalServerErrorException('Failed to generate access token: ' + error.message);
     }
   }
 
@@ -84,65 +135,80 @@ export class TwilioService {
     }
   }
 
-  async forwardToGuest(event: any): Promise<any> {
+  // async forwardToGuest(event: any): Promise<any> {
+  //   try {
+  //     // Mock response for local testing - replace with actual guest server URL when ready
+  //     console.log('Mock: Forwarding to guest server with event:', event);
+  //     return {
+  //       success: true,
+  //       message: 'Mock guest server response',
+  //       receivedEvent: event
+  //     };
+  //   } catch (error) {
+  //     console.error('Error forwarding to guest:', error.message);
+  //     throw new InternalServerErrorException('Failed to forward to guest');
+  //   }
+  // }
+
+  async checkOperatorAvailability(event: { operatorId: string; roomName: string; language: string; callId?: string }) {
+    console.log('🔍 Checking operator availability for event:', event);
+
     try {
-      // Mock response for local testing - replace with actual guest server URL when ready
-      console.log('Mock: Forwarding to guest server with event:', event);
-      return {
-        success: true,
-        message: 'Mock guest server response',
-        receivedEvent: event
-      };
-    } catch (error) {
-      console.error('Error forwarding to guest:', error.message);
-      throw new InternalServerErrorException('Failed to forward to guest');
-    }
-  }
-
-  async checkOperatorAvailability(event: { operatorId: string; roomName: string; language: string }): Promise<any> {
-    try {
-      console.log('🔍 Checking operator availability for event:', event);
-
-      const { operatorId } = event;
-
-      if (!operatorId) {
-        throw new Error('Operator ID is undefined');
-      }
-
-      // Fetch operator data from the database
-      const operator = await this.getOperatorById(operatorId);
-
+      // Fetch the specific operator using the properly injected service
+      const operator = await this.operatorsService.findOne(event.operatorId);
+      
       if (!operator) {
-        throw new Error(`Operator with ID ${operatorId} not found`);
-      }
-
-      console.log(`🔍 Operator fetched: ${operatorId}, FCM Tokens:`, operator.fcmTokens);
-
-      if (!operator.fcmTokens || operator.fcmTokens.length === 0) {
-        console.warn(`Operator with ID ${operatorId} has no FCM tokens`);
+        console.log('❌ Operator not found:', event.operatorId);
         return {
           success: false,
           availableOperators: [],
-          message: `Operator with ID ${operatorId} has no valid FCM tokens`,
+          unavailableOperators: [{ operator_id: event.operatorId, reason: 'not_found' }]
         };
       }
 
-      const availableOperators = operator.fcmTokens.map((token) => ({
-        operator_id: operatorId,
+      console.log(`🔍 Operator fetched: ${event.operatorId}, FCM Tokens:`, operator.fcmTokens || []);
+
+      // Check if operator has FCM tokens (is online)
+      if (!operator.fcmTokens || operator.fcmTokens.length === 0) {
+        console.log('❌ Operator has no FCM tokens (offline)');
+        return {
+          success: false,
+          availableOperators: [],
+          unavailableOperators: [{ operator_id: event.operatorId, reason: 'offline' }]
+        };
+      }
+
+      // Use provided callId or create one based on room name
+      const callId = event.callId || `call-${Date.now()}`;
+
+      // Prepare available operators with their tokens
+      const availableOperators = operator.fcmTokens.map(token => ({
+        operator_id: event.operatorId,
         fcm_token: token,
-        callId: `call-${Date.now()}`,
-        language: event.language || 'en',
+        callId: callId,
+        language: event.language,
         availability: 'available',
+        roomName: event.roomName
       }));
+
+      console.log('🔔 Notifying operators:', availableOperators);
+
+      // Send FCM notifications to all tokens
+      await this.notifyOperators({ availableOperators });
 
       return {
         success: true,
         availableOperators,
-        unavailableOperators: [],
+        unavailableOperators: []
       };
+
     } catch (error) {
-      console.error('❌ Error checking operator availability:', error.message);
-      throw new InternalServerErrorException('Failed to check operator availability');
+      console.error('❌ Error checking operator availability:', error);
+      return {
+        success: false,
+        availableOperators: [],
+        unavailableOperators: [{ operator_id: event.operatorId, reason: 'error' }]
+      };
     }
   }
 
@@ -207,50 +273,62 @@ export class TwilioService {
     const { availableOperators } = operatorAvailability;
 
     console.log('🔔 Notifying operators:', availableOperators);
+    console.log(`📊 Total operators to notify: ${availableOperators.length}`);
 
     if (!availableOperators || availableOperators.length === 0) {
       console.warn('No available operators to notify');
       return;
     }
 
+    let successCount = 0;
+    let failureCount = 0;
+
     for (const operator of availableOperators) {
       try {
-        // Fetch the latest FCM token for the operator
-        const fcmTokens = await this.operatorsBrowserService.getFcmTokensForOperator(operator.operator_id);
-        if (!fcmTokens || fcmTokens.length === 0) {
-          console.warn(`⚠️ No FCM tokens found for operator ${operator.operator_id}`);
-          continue;
+        console.log(`📤 Sending notification to operator ${operator.operator_id} with FCM token: ${operator.fcm_token.substring(0, 20)}...`);
+        
+        // Send notification to each operator's FCM token
+        await this.fcmService.sendNotification(
+          operator.fcm_token,
+          'Incoming Call',
+          'A guest is calling. Tap to join.',
+          {
+            callId: operator.callId,
+            operatorId: operator.operator_id,
+            timestamp: new Date().toISOString(),
+            language: operator.language || 'en',
+            roomName: operator.roomName
+          },
+        );
+        
+        successCount++;
+        console.log(`✅ Notification sent successfully to operator ${operator.operator_id}`);
+        
+      } catch (notificationError) {
+        failureCount++;
+        console.error(`❌ Failed to send notification to operator ${operator.operator_id}:`, notificationError.message);
+
+        // Handle invalid token errors and remove the token from the database
+        if (notificationError.message.includes('Requested entity was not found')) {
+          console.warn(`⚠️ Removing invalid FCM token for operator ${operator.operator_id}: ${operator.fcm_token}`);
+          await this.operatorsBrowserService.removeInvalidFcmToken(operator.operator_id, operator.fcm_token);
         }
-
-        // Use only the latest FCM token
-        const latestFcmToken = fcmTokens[fcmTokens.length - 1];
-        console.log(`✅ Using latest FCM token for operator ${operator.operator_id}: ${latestFcmToken}`);
-
-        try {
-          // Send notification to the latest FCM token
-          await this.fcmService.sendNotification(
-            latestFcmToken,
-            'Incoming Call',
-            'A guest is calling. Tap to join.',
-            {
-              callId: operator.callId,
-              operatorId: operator.operator_id,
-              timestamp: new Date().toISOString(),
-            },
-          );
-          console.log(`✅ Notification sent successfully to token: ${latestFcmToken.substring(0, 20)}...`);
-        } catch (notificationError) {
-          console.error(`❌ Failed to send notification to token ${latestFcmToken.substring(0, 20)}...:`, notificationError.message);
-
-          // Handle invalid token errors and remove the token from the database
-          if (notificationError.message.includes('Requested entity was not found')) {
-            console.warn(`⚠️ Removing invalid FCM token: ${latestFcmToken}`);
-            await this.operatorsBrowserService.removeInvalidFcmToken(operator.operator_id, latestFcmToken);
-          }
-        }
-      } catch (error) {
-        console.error(`❌ Error processing notifications for operator ${operator.operator_id}:`, error.message);
       }
     }
+
+    console.log(`📈 Notification summary: ${successCount} successful, ${failureCount} failed out of ${availableOperators.length} total operators`);
   }
+
+  // Add a debug method to test token generation
+  // public debugTokenGeneration(identity: string = 'test-user', roomName: string = 'test-room'): string {
+  //   try {
+  //     console.log('🧪 [TwilioService] DEBUG: Testing token generation...');
+  //     const token = this.generateAccessToken(identity, roomName);
+  //     console.log('🧪 [TwilioService] DEBUG: Token generation successful!');
+  //     return token;
+  //   } catch (error) {
+  //     console.error('🧪 [TwilioService] DEBUG: Token generation failed:', error);
+  //     throw error;
+  //   }
+  // }
 }
