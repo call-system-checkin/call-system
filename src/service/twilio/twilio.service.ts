@@ -63,7 +63,7 @@ export class TwilioService {
         maxParticipants: 2, // <-- Increase this as needed
         recordParticipantsOnConnect: false,
         enableTurn: true,
-        statusCallback: 'http://localhost:3000/twilio/webhook', // Updated for local testing
+        statusCallback: process.env.TWILIO_STATUS_CALLBACK, // Updated for local testing
         statusCallbackMethod: 'POST',
       });
 
