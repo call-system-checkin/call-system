@@ -6,7 +6,7 @@ async function bootstrap() {
 
   // Enable CORS
   app.enableCors({
-    origin: ['*','http://localhost:3001'], // Add your frontend's origin// Allow all origins for development; restrict in production
+    origin: process.env.FRONTEND_URL?.split(',') || '*',
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'], // Include PATCH method
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'User-Agent'],
     credentials: true, // Allow cookies if needed
