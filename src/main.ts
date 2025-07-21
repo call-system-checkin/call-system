@@ -6,7 +6,7 @@ async function bootstrap() {
 
   // Enable CORS
   app.enableCors({
-    origin: process.env.FRONTEND_URL?.split(',') || '*',
+    origin: process.env.NEXT_PUBLIC_APP_URL?.split(',') || '*',
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'], // Include PATCH method
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'User-Agent'],
     credentials: true, // Allow cookies if needed
