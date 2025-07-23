@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Twilio } from 'twilio';
 import * as AccessToken from 'twilio/lib/jwt/AccessToken';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose'; // Add Types import
 import { WebhookEvent } from './schema/webhook-event.schema';
 import { Operator } from '../../operators/schema/operators.schema';
 import axios from 'axios';
@@ -150,31 +150,19 @@ export class TwilioService {
   //   }
   // }
 
-  async checkOperatorAvailability(event: { operatorId: string; roomName: string; language: string; callId?: string }) {
+  async checkOperatorAvailability(event: { roomName: string; language: string; callId?: string; guestInfo?: any }) {
     console.log('🔍 Checking operator availability for event:', event);
 
     try {
-      // Fetch the specific operator using the properly injected service
-      const operator = await this.operatorsService.findOne(event.operatorId);
-      
-      if (!operator) {
-        console.log('❌ Operator not found:', event.operatorId);
+      // Find all operators with at least one FCM token
+      const operators = await this.operatorModel.find({ fcmTokens: { $exists: true, $not: { $size: 0 } } }).lean();
+
+      if (!operators || operators.length === 0) {
+        console.log('❌ No available operators found');
         return {
           success: false,
           availableOperators: [],
-          unavailableOperators: [{ operator_id: event.operatorId, reason: 'not_found' }]
-        };
-      }
-
-      console.log(`🔍 Operator fetched: ${event.operatorId}, FCM Tokens:`, operator.fcmTokens || []);
-
-      // Check if operator has FCM tokens (is online)
-      if (!operator.fcmTokens || operator.fcmTokens.length === 0) {
-        console.log('❌ Operator has no FCM tokens (offline)');
-        return {
-          success: false,
-          availableOperators: [],
-          unavailableOperators: [{ operator_id: event.operatorId, reason: 'offline' }]
+          unavailableOperators: []
         };
       }
 
@@ -182,14 +170,33 @@ export class TwilioService {
       const callId = event.callId || `call-${Date.now()}`;
 
       // Prepare available operators with their tokens
-      const availableOperators = operator.fcmTokens.map(token => ({
-        operator_id: event.operatorId,
-        fcm_token: token,
-        callId: callId,
-        language: event.language,
-        availability: 'available',
-        roomName: event.roomName
-      }));
+      type AvailableOperator = {
+        operator_id: string;
+        fcm_token: string;
+        callId: string;
+        language: string;
+        availability: string;
+        roomName: string;
+        guestName: string;
+        guestEmail: string;
+        guestLanguage: string;
+      };
+      const availableOperators: AvailableOperator[] = [];
+      for (const operator of operators) {
+        for (const token of operator.fcmTokens) {
+          availableOperators.push({
+            operator_id: operator._id.toString(),
+            fcm_token: token,
+            callId: callId,
+            language: event.language,
+            availability: 'available',
+            roomName: event.roomName,
+            guestName: event.guestInfo?.name || '',
+            guestEmail: event.guestInfo?.email || '',
+            guestLanguage: event.guestInfo?.language || event.language || 'en'
+          });
+        }
+      }
 
       console.log('🔔 Notifying operators:', availableOperators);
 
@@ -207,7 +214,7 @@ export class TwilioService {
       return {
         success: false,
         availableOperators: [],
-        unavailableOperators: [{ operator_id: event.operatorId, reason: 'error' }]
+        unavailableOperators: []
       };
     }
   }
@@ -287,18 +294,21 @@ export class TwilioService {
       try {
         console.log(`📤 Sending notification to operator ${operator.operator_id} with FCM token: ${operator.fcm_token.substring(0, 20)}...`);
         
-        // Send notification to each operator's FCM token
+        // All values in data must be strings!
         await this.fcmService.sendNotification(
           operator.fcm_token,
           'Incoming Call',
-          'A guest is calling. Tap to join.',
+          `A guest is calling. Name: ${operator.guestName}, Email: ${operator.guestEmail}, Language: ${operator.guestLanguage}`,
           {
             callId: operator.callId,
             operatorId: operator.operator_id,
             timestamp: new Date().toISOString(),
             language: operator.language || 'en',
-            roomName: operator.roomName
-          },
+            roomName: operator.roomName,
+            guestName: operator.guestName,
+            guestEmail: operator.guestEmail,
+            guestLanguage: operator.guestLanguage
+          }
         );
         
         successCount++;

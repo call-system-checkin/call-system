@@ -27,7 +27,6 @@ export class TwilioController {
 
         // Check operator availability
         const operatorAvailability = await this.twilioService.checkOperatorAvailability({
-          operatorId,
           roomName: RoomName,
           language,
         });
