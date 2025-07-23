@@ -7,11 +7,11 @@ export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 
   @Post('create') // This matches the '/rooms/create' endpoint
-  async createRoom(@Body() body: { operatorId: string; guestId: string; guestInfo?: any }) {
-    const { operatorId, guestId, guestInfo } = body;
+  async createRoom(@Body() body: { guestId: string; guestInfo?: any }) {
+    const { guestId, guestInfo } = body;
 
-    if (!operatorId || !guestId) {
-      throw new BadRequestException('operatorId and guestId are required');
+    if (!guestId) {
+      throw new BadRequestException('guestId is required');
     }
 
     // Generate a timestamp-based callId first
@@ -46,10 +46,10 @@ export class RoomsController {
     // Check operator availability and send notifications with consistent callId and roomName
     console.log('🏠 [RoomsController] Checking operator availability and sending notifications...');
     const operatorAvailability = await this.roomsService.checkOperatorAvailability({
-      operatorId,
+      operatorId: uniqueOperatorId,
       roomName,
       language: guestInfo?.language || 'en',
-      callId: callId // Pass the callId to ensure consistency
+      callId: callId
     });
 
     console.log('🏠 [RoomsController] Operator availability result:', operatorAvailability);
@@ -57,7 +57,7 @@ export class RoomsController {
     return {
       success: true,
       room,
-      callId: callId, // Include callId in response
+      callId: callId,
       tokens: {
         operatorToken,
         guestToken,
