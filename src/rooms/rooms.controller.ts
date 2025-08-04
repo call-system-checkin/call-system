@@ -1,10 +1,24 @@
-import { Controller, Post, Body, BadRequestException, Get, Param } from '@nestjs/common';
+import { Controller, Post, Body, BadRequestException, Get, Param, Res, Req, Delete } from '@nestjs/common';
 import { RoomsService } from './rooms.service';
 import { v4 as uuidv4 } from 'uuid';
+import { Response, Request } from 'express';
 
-@Controller('rooms') // Ensure this matches the base path for the endpoint
+@Controller('rooms')
 export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
+
+  @Get('/history')
+async getCallHistory(
+  @Req() req: Request,
+  @Res() res: Response,
+) {
+  const take = parseInt(req.query.take as string) || 10;
+  const skip = parseInt(req.query.skip as string) || 0;
+
+  const history = await this.roomsService.getCallHistory(take, skip);
+  return res.json({ success: true, history });
+}
+
 
   @Post('create') // This matches the '/rooms/create' endpoint
   async createRoom(@Body() body: { guestId: string; guestInfo?: any }) {
@@ -20,25 +34,27 @@ export class RoomsController {
     
     // Use callId to create consistent room name that can be derived later
     const roomName = `room-${callId}`;
+    console.log('🏠 [RoomsController] Creating room with name:', roomName);
 
     // Create the Twilio room
     const room = await this.roomsService.createRoom(roomName);
 
-    // Generate SUPER unique identities for this session
+    // Generate SUPER unique identities for this session - ONLY for Twilio tokens, not for storage
     const random1 = Math.random().toString(36).substring(2, 15);
-    const random2 = Math.random().toString(36).substring(2, 15);
     const processId = process.pid || Math.floor(Math.random() * 10000);
     
     const uniqueOperatorId = `operator-${timestamp}-${processId}-${random1}`;
-    const uniqueGuestId = `guest-${timestamp}-${processId}-${random2}`;
+    // Use original guestId for guest token instead of generating new one
+    const guestTokenIdentity = `${guestId}-token-${timestamp}`;
 
-    // Generate access tokens for operator and guest with unique identities
+    // Generate access tokens
     const operatorToken = this.roomsService.generateAccessToken(uniqueOperatorId, roomName);
-    const guestToken = this.roomsService.generateAccessToken(uniqueGuestId, roomName);
+    const guestToken = this.roomsService.generateAccessToken(guestTokenIdentity, roomName);
 
-    console.log('🎭 [RoomsController] Generated SUPER unique identities:', {
+    console.log('🎭 [RoomsController] Generated identities:', {
       operator: uniqueOperatorId,
-      guest: uniqueGuestId,
+      guestTokenIdentity: guestTokenIdentity,
+      originalGuestId: guestId,
       room: roomName,
       callId: callId
     });
@@ -52,7 +68,15 @@ export class RoomsController {
       callId: callId
     });
 
-    console.log('🏠 [RoomsController] Operator availability result:', operatorAvailability);
+    // Save guest FCM token and device info for call-back using original guestId
+    if (guestInfo?.fcmToken) {
+      await this.roomsService.saveGuestFcmToken({
+        callId,
+        guestId, // Use the original registered guestId from the request
+        fcmToken: guestInfo.fcmToken,
+        deviceType: guestInfo.deviceType,
+      });
+    }
 
     return {
       success: true,
@@ -64,12 +88,20 @@ export class RoomsController {
       },
       identities: {
         operatorIdentity: uniqueOperatorId,
-        guestIdentity: uniqueGuestId
+        guestIdentity: guestTokenIdentity
       },
       operatorAvailability,
       guestInfo
     };
   }
+
+  @Post('decline')
+async declineCall(@Body() body: { callId: string }) {
+  // Mark call as declined in DB if needed
+  // Send FCM to guest: { type: 'CALL_DECLINED', callId }
+  await this.roomsService.notifyGuestCallDeclined(body.callId);
+  return { success: true };
+}
 
   @Post('join')
   async joinRoom(@Body() body: { roomName: string; identity: string; userType: 'operator' | 'guest' }) {
@@ -160,39 +192,72 @@ export class RoomsController {
     }
   }
 
-  @Get('debug/test-token')
-  async debugTestToken() {
-    try {
-      console.log('🧪 [RoomsController] Testing token generation...');
+  // @Get('debug/test-token')
+  // async debugTestToken() {
+  //   try {
+  //     console.log('🧪 [RoomsController] Testing token generation...');
       
-      const testIdentity = `test-${Date.now()}`;
-      const testRoom = `test-room-${Date.now()}`;
+  //     const testIdentity = `test-${Date.now()}`;
+  //     const testRoom = `test-room-${Date.now()}`;
       
-      const token = this.roomsService.generateAccessToken(testIdentity, testRoom);
+  //     const token = this.roomsService.generateAccessToken(testIdentity, testRoom);
       
-      return {
-        success: true,
-        debug: {
-          identity: testIdentity,
-          room: testRoom,
-          token: token.substring(0, 50) + '...',
-          tokenLength: token.length,
-          tokenValid: token.startsWith('eyJ'),
-          fullToken: token // Remove this in production
-        }
-      };
-    } catch (error) {
-      console.error('🧪 [RoomsController] Token generation test failed:', error);
-      return {
-        success: false,
-        error: error.message,
-        stack: error.stack
-      };
+  //     return {
+  //       success: true,
+  //       debug: {
+  //         identity: testIdentity,
+  //         room: testRoom,
+  //         token: token.substring(0, 50) + '...',
+  //         tokenLength: token.length,
+  //         tokenValid: token.startsWith('eyJ'),
+  //         fullToken: token // Remove this in production
+  //       }
+  //     };
+  //   } catch (error) {
+  //     console.error('🧪 [RoomsController] Token generation test failed:', error);
+  //     return {
+  //       success: false,
+  //       error: error.message,
+  //       stack: error.stack
+  //     };
+  //   }
+  // }
+
+  @Get('guest-info/:callId')
+  async getGuestInfo(@Param('callId') callId: string) {
+    const guestInfo = await this.roomsService.getGuestInfoByCallId(callId);
+    if (!guestInfo) {
+      throw new BadRequestException('No guest info found for this call');
     }
+    return { success: true, guestInfo };
   }
+
+@Post('record-start')
+async recordCallStart(@Body() body: { callId: string, guestId: string, operatorId: string, guestDeviceType?: string }) {
+  console.log('[RoomsController] recordCallStart called with:', body); // <-- Added log
+  await this.roomsService.recordCallStart(body);
+  return { success: true };
 }
 
+@Post('record-end')
+async recordCallEnd(@Body() body: { callId: string }) {
+  console.log('[RoomsController] recordCallEnd called with:', body); // <-- Added log
+  await this.roomsService.recordCallEnd(body.callId);
+  return { success: true };
+}
 
+@Delete('history/:id/soft-delete')
+async softDeleteHistory(@Param('id') id: string) {
+  await this.roomsService.softDeleteHistory(id);
+  return { success: true, message: 'Call history soft deleted.' };
+}
+
+@Delete('history/:id/hard-delete')
+async hardDeleteHistory(@Param('id') id: string) {
+  await this.roomsService.hardDeleteHistory(id);
+  return { success: true, message: 'Call history hard deleted.' };
+}
+}
 
 
 
