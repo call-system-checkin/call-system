@@ -14,6 +14,42 @@ import { OperatorsService } from '../../operators/operators.service';
 
 @Injectable()
 export class TwilioService {
+  async sendFcmMessage(payload: { notification: { title: string; body: string; }; data: { [key: string]: string; }; token: string; }) {
+    try {
+      const admin = require('firebase-admin');
+      if (!admin.apps.length) {
+        admin.initializeApp({
+          credential: admin.credential.applicationDefault(),
+        });
+      }
+      const message = {
+        token: payload.token,
+        notification: payload.notification,
+        data: payload.data,
+      };
+      const response = await admin.messaging().send(message);
+      console.log('[TwilioService] ✅ FCM message sent:', response);
+      return response;
+    } catch (err) {
+      console.error('[TwilioService] ❌ Failed to send FCM message:', err);
+
+      // Handle invalid token error for both operator and guest
+      if (
+        err?.errorInfo?.code === 'messaging/registration-token-not-registered' ||
+        (err?.message && err.message.includes('Requested entity was not found'))
+      ) {
+        // For guests, optionally log or remove token from device DB if you have such logic
+        const guestId = payload.data?.guestId;
+        const fcmToken = payload.token;
+        if (guestId && fcmToken) {
+          console.warn(`[TwilioService] Guest FCM token is invalid for guestId ${guestId}: ${fcmToken}`);
+          // Optionally: await this.deviceService.removeInvalidFcmToken(guestId, fcmToken);
+        }
+      }
+
+      throw err;
+    }
+  }
   private twilioClient: Twilio;
 
   constructor(
@@ -29,27 +65,20 @@ export class TwilioService {
     const apiKeySid = this.configService.get<string>('TWILIO_API_KEY_SID');
     const apiKeySecret = this.configService.get<string>('TWILIO_API_KEY_SECRET');
 
-    // console.log('🔧 [TwilioService] Initializing with credentials:');
-    // console.log('Account SID:', accountSid ? `${accountSid.substring(0, 10)}...` : '❌ MISSING');
-    // console.log('Auth Token:', authToken ? `${authToken.substring(0, 10)}...` : '❌ MISSING');
-    // console.log('API Key SID:', apiKeySid ? `${apiKeySid.substring(0, 10)}...` : '❌ MISSING');
-    // console.log('API Key Secret:', apiKeySecret ? `${apiKeySecret.substring(0, 10)}...` : '❌ MISSING');
+    console.log('🔧 [TwilioService] Initializing with credentials:');
+    console.log('Account SID:', accountSid ? `${accountSid.substring(0, 10)}...` : '❌ MISSING');
+    console.log('Auth Token:', authToken ? `${authToken.substring(0, 10)}...` : '❌ MISSING');
+    console.log('API Key SID:', apiKeySid ? `${apiKeySid.substring(0, 10)}...` : '❌ MISSING');
+    console.log('API Key Secret:', apiKeySecret ? `${apiKeySecret.substring(0, 10)}...` : '❌ MISSING');
 
-    // Verify the exact values match what we expect
-    // console.log('🔍 [TwilioService] Expected Account SID starts with: ACb8b06890...');
-    // console.log('🔍 [TwilioService] Expected API Key SID starts with: SK70ac7b06...');
-    // console.log('🔍 [TwilioService] Actual Account SID:', accountSid === 'ACb8b0689050b4f4cffbf872de5dcf0613' ? '✅ MATCH' : '❌ MISMATCH');
-    // console.log('🔍 [TwilioService] Actual API Key SID:', apiKeySid === 'SK70ac7b0605222fa9d83a92374fbec30b' ? '✅ MATCH' : '❌ MISMATCH');
+    if (!accountSid || !authToken) {
+      throw new InternalServerErrorException('Twilio basic credentials are missing');
+    }
 
-    // if (!accountSid || !authToken) {
-    //   throw new InternalServerErrorException('Twilio basic credentials are missing');
-    // }
-
-    // if (!apiKeySid || !apiKeySecret) {
-    //   console.error('❌ [TwilioService] Missing API Key credentials - tokens will fail to generate');
-    //   console.error('Please set TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET in your .env file');
-    //   throw new InternalServerErrorException('Twilio API key credentials are missing');
-    // }
+    if (!apiKeySid || !apiKeySecret) {
+      console.error('❌ [TwilioService] Missing API Key credentials - tokens will fail to generate');
+      throw new InternalServerErrorException('Twilio API key credentials are missing');
+    }
 
     this.twilioClient = new Twilio(accountSid, authToken);
     console.log('✅ [TwilioService] Twilio client initialized successfully');
@@ -57,22 +86,34 @@ export class TwilioService {
 
   async createRoom(roomName: string): Promise<any> {
     try {
+      // Simplified room creation - remove complex callback logic for now
       const room = await this.twilioClient.video.v1.rooms.create({
         uniqueName: roomName,
         type: 'group',
-        maxParticipants: 2, // <-- Increase this as needed
+        maxParticipants: 2,
         recordParticipantsOnConnect: false,
         enableTurn: true,
-        statusCallback: process.env.TWILIO_STATUS_CALLBACK, // Updated for local testing
+        statusCallback: process.env.TWILIO_STATUS_CALLBACK,
         statusCallbackMethod: 'POST',
       });
 
-      console.log('Twilio room created successfully:', room.sid);
+      console.log('✅ [TwilioService] Twilio room created successfully:', room.sid);
       return room;
     } catch (error) {
-      console.error('Error creating Twilio room:', error.message);
-      console.error('Full error:', error);
-      throw new InternalServerErrorException('Failed to create Twilio room');
+      console.error('❌ [TwilioService] Error creating Twilio room:', error);
+      console.error('❌ [TwilioService] Error details:', {
+        message: error.message,
+        code: error.code,
+        status: error.status
+      });
+      
+      // Handle Twilio "Room exists" error (code 53113)
+      if (error?.code === 53113 || (error?.message && error.message.includes('Room exists'))) {
+        console.warn(`[TwilioService] Room already exists: ${roomName}, proceeding with existing room.`);
+        return { uniqueName: roomName, sid: null, alreadyExists: true };
+      }
+      
+      throw new InternalServerErrorException('Failed to create Twilio room: ' + error.message);
     }
   }
 
@@ -327,6 +368,31 @@ export class TwilioService {
     }
 
     console.log(`📈 Notification summary: ${successCount} successful, ${failureCount} failed out of ${availableOperators.length} total operators`);
+  }
+
+  async endRoom(roomName: string) {
+    try {
+      console.log(`[TwilioService] Ending Twilio room: ${roomName}`);
+      
+      // Use Twilio API to end the room
+      const room = await this.twilioClient.video.v1.rooms(roomName)
+        .update({ status: 'completed' });
+      
+      console.log(`✅ [TwilioService] Room ${roomName} ended successfully`);
+      return room;
+    } catch (error) {
+      if (error.status === 404) {
+        console.log(`[TwilioService] Room ${roomName} not found (probably already ended)`);
+        return null;
+      }
+      console.error(`❌ [TwilioService] Error ending room ${roomName}:`, error);
+      throw error;
+    }
+  }
+
+  // If you need to expose the Twilio client, use a different method name:
+  getTwilioClient() {
+    return this.twilioClient;
   }
 
   // Add a debug method to test token generation
