@@ -11,6 +11,7 @@ import { OperatorsModule } from './operators/operators.module';
 import { AuthModule } from './auth/auth.module';
 import { OperatorsBrowserModule } from './operators-broswer/operators-browser.module';
 import { MongooseModule } from '@nestjs/mongoose';
+import { DeviceModule } from './deivce/device.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { MongooseModule } from '@nestjs/mongoose';
     FcmModule, 
     AuthModule,
     OperatorsBrowserModule,
+    DeviceModule,
   ],
   controllers: [AppController],
   providers: [AppService],

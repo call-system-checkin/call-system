@@ -7,6 +7,7 @@ import { OperatorBrowser, OperatorBrowserSchema } from 'src/operators-broswer/sc
 import { Room, RoomSchema } from './schema/room.schema';
 import { ConfigModule } from '@nestjs/config';
 import { TwilioModule } from '../service/twilio/twilio.module';
+import { CallHistorySchema } from './schema/call-history.entity';
 
 @Module({
   imports: [
@@ -15,12 +16,14 @@ import { TwilioModule } from '../service/twilio/twilio.module';
     MongooseModule.forFeature([
       { name: Room.name, schema: RoomSchema },
       { name: Operator.name, schema: OperatorSchema },
-      { name: OperatorBrowser.name, schema: OperatorBrowserSchema }
+      { name: OperatorBrowser.name, schema: OperatorBrowserSchema },
+      { name: 'CallHistory', schema: CallHistorySchema }
     ]),
   ],
-  controllers: [RoomsController],
   providers: [RoomsService],
+  controllers: [RoomsController],
   exports: [
+    RoomsService, // <-- Add this line to export RoomsService
     MongooseModule.forFeature([
       { name: Room.name, schema: RoomSchema }
     ])
