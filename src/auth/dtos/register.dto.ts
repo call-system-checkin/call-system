@@ -33,4 +33,12 @@ export class RegisterGuestDto {
   @IsOptional()
   @IsString()
   deviceId?: string;
+
+  @IsOptional()
+  @IsString()
+  fcmToken?: string;
+
+  @IsOptional()
+  @IsString()
+  deviceType?: string;
 }
