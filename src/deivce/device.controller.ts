@@ -20,9 +20,42 @@ export class DeviceController {
 
   @Post('register')
   async registerDevice(@Body() body: { deviceId: string, guestId: string, deviceType?: string, fcmToken: string }, @Req() req) {
-    checkApiKey(req);     
-    const device = await this.deviceService.registerOrUpdateDevice(body);
-    return { success: true, device };
+    checkApiKey(req);
+    
+    console.log('[DeviceController] Device registration request:', {
+      deviceId: body.deviceId,
+      deviceType: body.deviceType,
+      hasFcmToken: !!(body.fcmToken && body.fcmToken !== 'no-fcm-token'),
+      fcmTokenPreview: body.fcmToken ? body.fcmToken.substring(0, 30) + '...' : 'none'
+    });
+    
+    try {
+      const device = await this.deviceService.registerOrUpdateDevice(body);
+      
+      console.log('[DeviceController] Registration result:', {
+        deviceId: device.deviceId,
+        hasValidFcmToken: !!(device.fcmToken && device.fcmToken !== 'no-fcm-token'),
+        lastUpdated: device.lastUpdated
+      });
+      
+      return { 
+        success: true, 
+        device: {
+          _id: device._id,
+          deviceId: device.deviceId,
+          deviceType: device.deviceType,
+          hasValidFcmToken: !!(device.fcmToken && device.fcmToken !== 'no-fcm-token'),
+          lastUpdated: device.lastUpdated
+        }
+      };
+    } catch (error) {
+      console.error('[DeviceController] Registration failed:', error.message);
+      return {
+        success: false,
+        error: error.message,
+        code: 'FCM_TOKEN_REQUIRED'
+      };
+    }
   }
 
   @Get('by-guest/:guestId')
@@ -170,4 +203,3 @@ export class DeviceController {
     return { success: true, message: 'Call back notification sent to device.', roomName, guestToken, guestIdentity };
   }
 }
-  
