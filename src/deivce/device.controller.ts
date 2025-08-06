@@ -68,8 +68,15 @@ export class DeviceController {
   @Get('all')
   async getAllDevices(@Req() req) {
     checkApiKey(req);
-    const devices = await this.deviceService.getAllDevices();
-    return { success: true, devices };
+    
+    // Extract pagination parameters
+    const take = parseInt(req.query.take as string) || 10; // Default to 10 if not provided
+    const skip = parseInt(req.query.skip as string) || 0;
+    
+    console.log('[DeviceController] Getting devices with pagination:', { take, skip });
+    
+    const devices = await this.deviceService.getAllDevices(take, skip);
+    return { success: true, devices, pagination: { take, skip, count: devices.length } };
   }
 
   @Delete(':deviceId')

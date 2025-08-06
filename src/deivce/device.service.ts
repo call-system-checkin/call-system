@@ -132,8 +132,24 @@ export class DeviceService {
     return device;
   }
 
-  async getAllDevices() {
-    return await this.deviceModel.find().exec();
+  async getAllDevices(take: number = 10, skip: number = 0) {
+    try {
+      console.log(`[DeviceService] Fetching devices with take=${take}, skip=${skip}`);
+      
+      // Get devices with pagination, sorted by lastUpdated (newest first)
+      const devices = await this.deviceModel
+        .find()
+        .sort({ lastUpdated: -1 })
+        .skip(skip)
+        .limit(take)
+        .exec();
+      
+      console.log(`[DeviceService] Found ${devices.length} devices`);
+      return devices;
+    } catch (error) {
+      console.error('[DeviceService] Error fetching devices:', error);
+      throw error;
+    }
   }
 
   async updateCallStart(deviceId: string, guestId: string) {
