@@ -8,6 +8,7 @@ import { Room, RoomSchema } from './schema/room.schema';
 import { ConfigModule } from '@nestjs/config';
 import { TwilioModule } from '../service/twilio/twilio.module';
 import { CallHistorySchema } from './schema/call-history.entity';
+import { DeviceSchema } from 'src/deivce/schema/device.schema';
 
 @Module({
   imports: [
@@ -17,7 +18,8 @@ import { CallHistorySchema } from './schema/call-history.entity';
       { name: Room.name, schema: RoomSchema },
       { name: Operator.name, schema: OperatorSchema },
       { name: OperatorBrowser.name, schema: OperatorBrowserSchema },
-      { name: 'CallHistory', schema: CallHistorySchema }
+      { name: 'CallHistory', schema: CallHistorySchema },
+      { name: 'Device', schema: DeviceSchema }, // <-- Add this line
     ]),
   ],
   providers: [RoomsService],

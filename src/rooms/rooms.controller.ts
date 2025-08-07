@@ -233,17 +233,62 @@ async declineCall(@Body() body: { callId: string }) {
   }
 
 @Post('record-start')
-async recordCallStart(@Body() body: { callId: string, guestId: string, operatorId: string, guestDeviceType?: string }) {
-  console.log('[RoomsController] recordCallStart called with:', body); // <-- Added log
-  await this.roomsService.recordCallStart(body);
-  return { success: true };
+async recordCallStart(@Body() body: { callId: string, deviceId: string, operatorId: string, guestDeviceType?: string }) {
+  console.log('[RoomsController] recordCallStart called with:', body);
+  
+  try {
+    // Lookup device by deviceId and get guestId (_id)
+    console.log('[RoomsController] Looking up device by deviceId:', body.deviceId);
+    const device = await this.roomsService.getDeviceByDeviceId(body.deviceId);
+    console.log('[RoomsController] Device lookup result:', device);
+    
+    if (!device) {
+      console.error('[RoomsController] Device not found for deviceId:', body.deviceId);
+      throw new BadRequestException(`Device not found for deviceId: ${body.deviceId}`);
+    }
+    
+    const recordData = {
+      callId: body.callId,
+      guestId: device._id.toString(),
+      operatorId: body.operatorId,
+      guestDeviceType: body.guestDeviceType,
+    };
+    
+    console.log('[RoomsController] Recording call start with data:', recordData);
+    await this.roomsService.recordCallStart(recordData);
+    console.log('[RoomsController] Call start recorded successfully');
+    
+    return { success: true };
+  } catch (error) {
+    console.error('[RoomsController] Error in recordCallStart:', error);
+    throw error;
+  }
 }
 
 @Post('record-end')
-async recordCallEnd(@Body() body: { callId: string }) {
-  console.log('[RoomsController] recordCallEnd called with:', body); // <-- Added log
-  await this.roomsService.recordCallEnd(body.callId);
-  return { success: true };
+async recordCallEnd(@Body() body: { callId: string, deviceId: string }) {
+  console.log('[RoomsController] recordCallEnd called with:', body);
+  
+  try {
+    // Lookup device by deviceId and get guestId (_id)
+    console.log('[RoomsController] Looking up device by deviceId:', body.deviceId);
+    const device = await this.roomsService.getDeviceByDeviceId(body.deviceId);
+    console.log('[RoomsController] Device lookup result:', device);
+    
+    if (!device) {
+      console.error('[RoomsController] Device not found for deviceId:', body.deviceId);
+      throw new BadRequestException(`Device not found for deviceId: ${body.deviceId}`);
+    }
+    
+    console.log('[RoomsController] Recording call end for callId:', body.callId);
+    await this.roomsService.recordCallEnd(body.callId);
+    console.log('[RoomsController] Call end recorded successfully');
+    
+    return { success: true };
+  } catch (error) {
+    console.error('[RoomsController] Error in recordCallEnd:', error);
+    throw error;
+  }
 }
 
 @Delete('history/:id/soft-delete')

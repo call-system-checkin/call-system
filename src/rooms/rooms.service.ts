@@ -13,6 +13,7 @@ export class RoomsService {
     private readonly twilioService: TwilioService,
     @InjectModel('CallHistory')
     private readonly callHistoryModel: Model<CallHistory>,
+    @InjectModel('Device') private readonly deviceModel: Model<any>,
   ) {}
 
   async createRoom(roomName: string): Promise<any> {
@@ -142,6 +143,10 @@ export class RoomsService {
   async notifyGuestCallDeclined(callId: string) {
     // Implementation for declining calls
   }
+
+  async getDeviceByDeviceId(deviceId: string) {
+    return this.deviceModel.findOne({ deviceId });
+  }
 }
-     
+
 
