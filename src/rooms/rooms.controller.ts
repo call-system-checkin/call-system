@@ -334,6 +334,69 @@ async hardDeleteHistory(@Param('id') id: string) {
   await this.roomsService.hardDeleteHistory(id);
   return { success: true, message: 'Call history hard deleted.' };
 }
+
+  // Temporary debug endpoint - remove in production
+  @Get('debug/database')
+  async debugDatabase() {
+    try {
+      console.log('[RoomsController] Debug database check...');
+      
+      // Check database connection
+      const connectionState = this.roomsService.callHistoryModel.db.readyState;
+      const dbName = this.roomsService.callHistoryModel.db.name;
+      const collectionName = this.roomsService.callHistoryModel.collection.name;
+      
+      // Count total records
+      const totalRecords = await this.roomsService.callHistoryModel.countDocuments();
+      
+      // Get sample records
+      const sampleRecords = await this.roomsService.callHistoryModel.find().limit(3).exec();
+      
+      // Try to create a test record
+      const testCallId = `debug-test-${Date.now()}`;
+      const testRecord = new this.roomsService.callHistoryModel({
+        callId: testCallId,
+        guestId: 'debug-guest',
+        operatorId: 'debug-operator',
+        startedAt: new Date().toISOString(),
+        status: 'Test',
+        guestDeviceType: 'Debug',
+        guestFcmToken: 'debug-token'
+      });
+      
+      const savedTest = await testRecord.save();
+      console.log('[RoomsController] Test record saved:', savedTest._id);
+      
+      // Clean up test record
+      await this.roomsService.callHistoryModel.deleteOne({ _id: savedTest._id });
+      
+      return {
+        success: true,
+        debug: {
+          connectionState: connectionState, // 1 = connected, 0 = disconnected, 2 = connecting
+          dbName,
+          collectionName,
+          totalRecords,
+          sampleRecords: sampleRecords.map(r => ({
+            _id: r._id,
+            callId: r.callId,
+            guestId: r.guestId,
+            startedAt: r.startedAt
+          })),
+          testRecordCreated: true,
+          timestamp: new Date().toISOString()
+        }
+      };
+    } catch (error) {
+      console.error('[RoomsController] Debug database error:', error);
+      return {
+        success: false,
+        error: error.message,
+        stack: error.stack,
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
 }
 
 
