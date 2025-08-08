@@ -23,6 +23,14 @@ import { DeviceModule } from './deivce/device.module';
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         uri: configService.get<string>('MONGODB_URI'),
+        onConnectionCreate: (connection) => {
+          console.log('MongoDB connection established:', connection.name);
+        },
+        connectionErrorFactory(error) {
+          console.error('MongoDB connection error:', error);
+          throw error;
+        },
+
       }),
       inject: [ConfigService],
     }),
