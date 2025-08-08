@@ -8,16 +8,48 @@ export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 
   @Get('/history')
-async getCallHistory(
-  @Req() req: Request,
-  @Res() res: Response,
-) {
-  const take = parseInt(req.query.take as string) || 10;
-  const skip = parseInt(req.query.skip as string) || 0;
+  async getCallHistory(
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const take = parseInt(req.query.take as string) || 10;
+    const skip = parseInt(req.query.skip as string) || 0;
 
-  const history = await this.roomsService.getCallHistory(take, skip);
-  return res.json({ success: true, history });
-}
+    console.log('[RoomsController] Getting call history with pagination:', { take, skip });
+    const history = await this.roomsService.getCallHistory(take, skip);
+    
+    // Enrich history with FCM tokens for call-back functionality
+    const enrichedHistory = await Promise.all(
+      history.map(async (item) => {
+        try {
+          // The guestId in history is now the device string ID, look up by deviceId field
+          const device = await this.roomsService.getDeviceById(item.guestId);
+          
+          console.log(`[RoomsController] Enriching history item ${item.callId} with device:`, {
+            guestId: item.guestId,
+            deviceFound: !!device,
+            hasFcmToken: !!(device?.fcmToken),
+            fcmTokenPreview: device?.fcmToken ? device.fcmToken.substring(0, 30) + '...' : 'none'
+          });
+          
+          return {
+            ...item,
+            guestFcmToken: device?.fcmToken || null,
+            guestDeviceType: item.guestDeviceType || device?.deviceType || 'Unknown'
+          };
+        } catch (error) {
+          console.warn('[RoomsController] Could not enrich history item:', item.callId, error.message);
+          return {
+            ...item,
+            guestFcmToken: null
+          };
+        }
+      })
+    );
+
+    console.log('[RoomsController] Returning enriched call history, count:', enrichedHistory.length);
+    return res.json({ success: true, history: enrichedHistory });
+  }
 
 
   @Post('create') // This matches the '/rooms/create' endpoint

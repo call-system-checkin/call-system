@@ -27,9 +27,12 @@ export class RoomsService {
       console.log(`[RoomsService] recordCallStart - guestFcmMap[${callId}]:`, guestInfo);
       console.log(`[RoomsService] recordCallStart - session guestId: ${guestId}`);
       
+      // Use the original device string ID from guestFcmMap, not the MongoDB _id
+      const deviceStringId = guestInfo.guestId || '';
+      
       const call = new this.callHistoryModel({
         callId,
-        guestId: guestInfo.guestId || guestId, // Use the original registered guestId from guestFcmMap
+        guestId: deviceStringId, // Store the device string ID, not MongoDB _id
         operatorId,
         startedAt: new Date().toISOString(),
         status: 'Connected',
@@ -37,7 +40,7 @@ export class RoomsService {
         guestFcmToken: guestInfo.fcmToken || '',
       });
       await call.save();
-      console.log('✅ [RoomsService] Recorded call start with guestId:', call.guestId, 'original device ID from guestFcmMap:', guestInfo.guestId);
+      console.log('✅ [RoomsService] Recorded call start with device string guestId:', call.guestId);
     }
   }
 
@@ -133,11 +136,25 @@ export class RoomsService {
   }
 
   async getCallHistory(take = 10, skip = 0) {
-    return await this.callHistoryModel.find({ deleted: { $ne: true } })
+    const results = await this.callHistoryModel.find({ deleted: { $ne: true } })
       .sort({ startedAt: -1 })
       .skip(skip)
       .limit(take)
       .exec();
+    
+    // Convert mongoose documents to plain objects with proper typing
+    return results.map(item => ({
+      _id: (item._id as any).toString(), // Cast to any then toString()
+      callId: item.callId,
+      guestId: item.guestId,
+      operatorId: item.operatorId,
+      startedAt: item.startedAt,
+      endedAt: item.endedAt,
+      status: item.status,
+      guestDeviceType: item.guestDeviceType,
+      guestFcmToken: item.guestFcmToken,
+      deleted: (item as any).deleted ?? false
+    }));
   }
 
   async notifyGuestCallDeclined(callId: string) {
@@ -146,6 +163,22 @@ export class RoomsService {
 
   async getDeviceByDeviceId(deviceId: string) {
     return this.deviceModel.findOne({ deviceId });
+  }
+
+  async getDeviceById(deviceStringId: string) {
+    try {
+      // Since we're storing device string IDs in history, lookup by deviceId field, not _id
+      const device = await this.deviceModel.findOne({ deviceId: deviceStringId });
+      console.log(`[RoomsService] getDeviceByDeviceStringId(${deviceStringId}):`, {
+        found: !!device,
+        deviceId: device?.deviceId,
+        hasFcmToken: !!(device?.fcmToken)
+      });
+      return device;
+    } catch (error) {
+      console.error(`[RoomsService] Error getting device by deviceId ${deviceStringId}:`, error.message);
+      return null;
+    }
   }
 }
 
