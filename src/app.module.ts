@@ -21,17 +21,26 @@ import { DeviceModule } from './deivce/device.module';
     }),
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGODB_URI'),
-        onConnectionCreate: (connection) => {
-          console.log('MongoDB connection established:', connection.name);
-        },
-        connectionErrorFactory(error) {
-          console.error('MongoDB connection error:', error);
-          throw error;
-        },
-
-      }),
+      useFactory: async (configService: ConfigService) => {
+        const mongoUri = configService.get<string>('MONGODB_URI') || 'mongodb://localhost:27017/callsystem-dev';
+        console.log('[AppModule] MongoDB URI (masked):', mongoUri.replace(/\/\/.*@/, '//***:***@'));
+        
+        return {
+          uri: mongoUri,
+          onConnectionCreate: (connection) => {
+            console.log('✅ MongoDB connection established:', {
+              name: connection.name || 'default',
+              host: connection.host,
+              port: connection.port,
+              readyState: connection.readyState
+            });
+          },
+          connectionErrorFactory(error) {
+            console.error('❌ MongoDB connection error:', error);
+            throw error;
+          },
+        };
+      },
       inject: [ConfigService],
     }),
     GuestModule,
