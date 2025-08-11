@@ -269,21 +269,32 @@ async recordCallStart(@Body() body: { callId: string, deviceId: string, operator
   console.log('[RoomsController] recordCallStart called with:', body);
   
   try {
-    // Lookup device by deviceId and get guestId (_id)
-    console.log('[RoomsController] Looking up device by deviceId:', body.deviceId);
-    const device = await this.roomsService.getDeviceByDeviceId(body.deviceId);
-    console.log('[RoomsController] Device lookup result:', device);
+    // Validate required fields
+    if (!body.callId || !body.deviceId || !body.operatorId) {
+      throw new BadRequestException('Missing required fields: callId, deviceId, or operatorId');
+    }
+
+    // Try to lookup device by deviceId for additional info, but don't fail if not found
+    let deviceType = body.guestDeviceType || 'Unknown';
     
-    if (!device) {
-      console.error('[RoomsController] Device not found for deviceId:', body.deviceId);
-      throw new BadRequestException(`Device not found for deviceId: ${body.deviceId}`);
+    try {
+      console.log('[RoomsController] Looking up device by deviceId:', body.deviceId);
+      const device = await this.roomsService.getDeviceByDeviceId(body.deviceId);
+      if (device) {
+        deviceType = device.deviceType || deviceType;
+        console.log('[RoomsController] Device found, using deviceType:', deviceType);
+      } else {
+        console.warn('[RoomsController] Device not found, using provided deviceType:', deviceType);
+      }
+    } catch (deviceError) {
+      console.warn('[RoomsController] Device lookup failed, continuing with provided data:', deviceError.message);
     }
     
     const recordData = {
       callId: body.callId,
-      guestId: device._id.toString(),
+      guestId: body.deviceId, // Use deviceId as guestId for history storage
       operatorId: body.operatorId,
-      guestDeviceType: body.guestDeviceType,
+      guestDeviceType: deviceType,
     };
     
     console.log('[RoomsController] Recording call start with data:', recordData);
@@ -293,23 +304,24 @@ async recordCallStart(@Body() body: { callId: string, deviceId: string, operator
     return { success: true };
   } catch (error) {
     console.error('[RoomsController] Error in recordCallStart:', error);
-    throw error;
+    
+    // Return more specific error information
+    if (error instanceof BadRequestException) {
+      throw error;
+    }
+    
+    throw new BadRequestException(`Failed to record call start: ${error.message}`);
   }
 }
 
 @Post('record-end')
-async recordCallEnd(@Body() body: { callId: string, deviceId: string }) {
+async recordCallEnd(@Body() body: { callId: string, deviceId?: string }) {
   console.log('[RoomsController] recordCallEnd called with:', body);
   
   try {
-    // Lookup device by deviceId and get guestId (_id)
-    console.log('[RoomsController] Looking up device by deviceId:', body.deviceId);
-    const device = await this.roomsService.getDeviceByDeviceId(body.deviceId);
-    console.log('[RoomsController] Device lookup result:', device);
-    
-    if (!device) {
-      console.error('[RoomsController] Device not found for deviceId:', body.deviceId);
-      throw new BadRequestException(`Device not found for deviceId: ${body.deviceId}`);
+    // Validate required fields
+    if (!body.callId) {
+      throw new BadRequestException('Missing required field: callId');
     }
     
     console.log('[RoomsController] Recording call end for callId:', body.callId);
@@ -319,7 +331,7 @@ async recordCallEnd(@Body() body: { callId: string, deviceId: string }) {
     return { success: true };
   } catch (error) {
     console.error('[RoomsController] Error in recordCallEnd:', error);
-    throw error;
+    throw new BadRequestException(`Failed to record call end: ${error.message}`);
   }
 }
 
@@ -336,67 +348,67 @@ async hardDeleteHistory(@Param('id') id: string) {
 }
 
   // Temporary debug endpoint - remove in production
-  @Get('debug/database')
-  async debugDatabase() {
-    try {
-      console.log('[RoomsController] Debug database check...');
+  // @Get('debug/database')
+  // async debugDatabase() {
+  //   try {
+  //     console.log('[RoomsController] Debug database check...');
       
-      // Check database connection
-      const connectionState = this.roomsService.callHistoryModel.db.readyState;
-      const dbName = this.roomsService.callHistoryModel.db.name;
-      const collectionName = this.roomsService.callHistoryModel.collection.name;
+  //     // Check database connection
+  //     const connectionState = this.roomsService.callHistoryModel.db.readyState;
+  //     const dbName = this.roomsService.callHistoryModel.db.name;
+  //     const collectionName = this.roomsService.callHistoryModel.collection.name;
       
-      // Count total records
-      const totalRecords = await this.roomsService.callHistoryModel.countDocuments();
+  //     // Count total records
+  //     const totalRecords = await this.roomsService.callHistoryModel.countDocuments();
       
-      // Get sample records
-      const sampleRecords = await this.roomsService.callHistoryModel.find().limit(3).exec();
+  //     // Get sample records
+  //     const sampleRecords = await this.roomsService.callHistoryModel.find().limit(3).exec();
       
-      // Try to create a test record
-      const testCallId = `debug-test-${Date.now()}`;
-      const testRecord = new this.roomsService.callHistoryModel({
-        callId: testCallId,
-        guestId: 'debug-guest',
-        operatorId: 'debug-operator',
-        startedAt: new Date().toISOString(),
-        status: 'Test',
-        guestDeviceType: 'Debug',
-        guestFcmToken: 'debug-token'
-      });
+  //     // Try to create a test record
+  //     const testCallId = `debug-test-${Date.now()}`;
+  //     const testRecord = new this.roomsService.callHistoryModel({
+  //       callId: testCallId,
+  //       guestId: 'debug-guest',
+  //       operatorId: 'debug-operator',
+  //       startedAt: new Date().toISOString(),
+  //       status: 'Test',
+  //       guestDeviceType: 'Debug',
+  //       guestFcmToken: 'debug-token'
+  //     });
       
-      const savedTest = await testRecord.save();
-      console.log('[RoomsController] Test record saved:', savedTest._id);
+  //     const savedTest = await testRecord.save();
+  //     console.log('[RoomsController] Test record saved:', savedTest._id);
       
-      // Clean up test record
-      await this.roomsService.callHistoryModel.deleteOne({ _id: savedTest._id });
+  //     // Clean up test record
+  //     await this.roomsService.callHistoryModel.deleteOne({ _id: savedTest._id });
       
-      return {
-        success: true,
-        debug: {
-          connectionState: connectionState, // 1 = connected, 0 = disconnected, 2 = connecting
-          dbName,
-          collectionName,
-          totalRecords,
-          sampleRecords: sampleRecords.map(r => ({
-            _id: r._id,
-            callId: r.callId,
-            guestId: r.guestId,
-            startedAt: r.startedAt
-          })),
-          testRecordCreated: true,
-          timestamp: new Date().toISOString()
-        }
-      };
-    } catch (error) {
-      console.error('[RoomsController] Debug database error:', error);
-      return {
-        success: false,
-        error: error.message,
-        stack: error.stack,
-        timestamp: new Date().toISOString()
-      };
-    }
-  }
+  //     return {
+  //       success: true,
+  //       debug: {
+  //         connectionState: connectionState, // 1 = connected, 0 = disconnected, 2 = connecting
+  //         dbName,
+  //         collectionName,
+  //         totalRecords,
+  //         sampleRecords: sampleRecords.map(r => ({
+  //           _id: r._id,
+  //           callId: r.callId,
+  //           guestId: r.guestId,
+  //           startedAt: r.startedAt
+  //         })),
+  //         testRecordCreated: true,
+  //         timestamp: new Date().toISOString()
+  //       }
+  //     };
+  //   } catch (error) {
+  //     console.error('[RoomsController] Debug database error:', error);
+  //     return {
+  //       success: false,
+  //       error: error.message,
+  //       stack: error.stack,
+  //       timestamp: new Date().toISOString()
+  //     };
+  //   }
+  // }
 }
 
 

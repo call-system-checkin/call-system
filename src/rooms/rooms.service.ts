@@ -23,28 +23,45 @@ export class RoomsService {
   async recordCallStart({ callId, guestId, operatorId, guestDeviceType }: { callId: string, guestId: string, operatorId: string, guestDeviceType?: string }) {
     try {
       console.log('[RoomsService] recordCallStart - Database connection state:', this.callHistoryModel.db.readyState);
-      console.log('[RoomsService] recordCallStart - Database name:', this.callHistoryModel.db.name);
-      console.log('[RoomsService] recordCallStart - Collection name:', this.callHistoryModel.collection.name);
+      console.log('[RoomsService] recordCallStart - Input data:', { callId, guestId, operatorId, guestDeviceType });
       
       const exists = await this.callHistoryModel.findOne({ callId });
       console.log('[RoomsService] recordCallStart - Existing record check:', !!exists);
       
       if (!exists) {
-        const guestInfo = guestFcmMap[callId] || {};
-        console.log(`[RoomsService] recordCallStart - guestFcmMap[${callId}]:`, guestInfo);
-        console.log(`[RoomsService] recordCallStart - session guestId: ${guestId}`);
+        // Get FCM token from saved guest info or device lookup
+        let fcmToken = '';
+        let deviceType = guestDeviceType || '';
         
-        // Use the original device string ID from guestFcmMap, not the MongoDB _id
-        const deviceStringId = guestInfo.guestId || '';
+        // First try to get from saved guest FCM map
+        const guestInfo = guestFcmMap[callId] || {};
+        if (guestInfo.fcmToken) {
+          fcmToken = guestInfo.fcmToken;
+          deviceType = guestInfo.deviceType || deviceType;
+          console.log('[RoomsService] recordCallStart - Using FCM from guest map');
+        } else {
+          // Fallback: lookup device by guestId to get FCM token
+          try {
+            console.log('[RoomsService] recordCallStart - Looking up device by deviceId:', guestId);
+            const device = await this.getDeviceByDeviceId(guestId);
+            if (device?.fcmToken) {
+              fcmToken = device.fcmToken;
+              deviceType = device.deviceType || deviceType;
+              console.log('[RoomsService] recordCallStart - Using FCM from device lookup');
+            }
+          } catch (e) {
+            console.warn('[RoomsService] Could not lookup device for FCM token:', e.message);
+          }
+        }
         
         const callData = {
           callId,
-          guestId: deviceStringId, // Store the device string ID, not MongoDB _id
+          guestId, // Store the device string ID directly
           operatorId,
           startedAt: new Date().toISOString(),
           status: 'Connected',
-          guestDeviceType: guestDeviceType || guestInfo.deviceType || '',
-          guestFcmToken: guestInfo.fcmToken || '',
+          guestDeviceType: deviceType,
+          guestFcmToken: fcmToken,
         };
         
         console.log('[RoomsService] recordCallStart - About to save call data:', callData);
@@ -56,19 +73,14 @@ export class RoomsService {
           _id: savedCall._id,
           callId: savedCall.callId,
           guestId: savedCall.guestId,
-          dbName: this.callHistoryModel.db.name
+          hasFcmToken: !!(savedCall.guestFcmToken)
         });
-        
-        // Verify the record was actually saved
-        const verification = await this.callHistoryModel.findOne({ callId });
-        console.log('[RoomsService] recordCallStart - Verification check:', !!verification);
         
       } else {
         console.log('[RoomsService] recordCallStart - Call already exists, skipping');
       }
     } catch (error) {
       console.error('[RoomsService] recordCallStart - ERROR:', error);
-      console.error('[RoomsService] recordCallStart - Error stack:', error.stack);
       throw error;
     }
   }
@@ -214,22 +226,30 @@ export class RoomsService {
   }
 
   async getDeviceByDeviceId(deviceId: string) {
-    return this.deviceModel.findOne({ deviceId });
-  }
-
-  async getDeviceById(deviceStringId: string) {
     try {
-      // Since we're storing device string IDs in history, lookup by deviceId field, not _id
-      const device = await this.deviceModel.findOne({ deviceId: deviceStringId });
-      console.log(`[RoomsService] getDeviceByDeviceStringId(${deviceStringId}):`, {
-        found: !!device,
-        deviceId: device?.deviceId,
-        hasFcmToken: !!(device?.fcmToken)
-      });
+      console.log('[RoomsService] getDeviceByDeviceId - Looking up device:', deviceId);
+      const device = await this.deviceModel.findOne({ deviceId });
+      console.log('[RoomsService] getDeviceByDeviceId - Result:', device ? 'found' : 'not found');
       return device;
     } catch (error) {
-      console.error(`[RoomsService] Error getting device by deviceId ${deviceStringId}:`, error.message);
-      return null;
+      console.error('[RoomsService] getDeviceByDeviceId - ERROR:', error);
+      throw error;
+    }
+  }
+
+  async getDeviceById(id: string) {
+    try {
+      console.log('[RoomsService] getDeviceById - Looking up device by ID:', id);
+      // Try deviceId first, then guestId
+      let device = await this.deviceModel.findOne({ deviceId: id });
+      if (!device) {
+        device = await this.deviceModel.findOne({ guestId: id });
+      }
+      console.log('[RoomsService] getDeviceById - Result:', device ? 'found' : 'not found');
+      return device;
+    } catch (error) {
+      console.error('[RoomsService] getDeviceById - ERROR:', error);
+      throw error;
     }
   }
 }
