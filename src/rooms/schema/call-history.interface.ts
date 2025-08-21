@@ -9,4 +9,5 @@ export interface CallHistory extends Document {
   status: string;
   guestDeviceType?: string;
   guestFcmToken?: string;
+  code_confirmed: string;
 }

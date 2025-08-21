@@ -1,13 +1,14 @@
 import { Schema } from 'mongoose';
 
 export const CallHistorySchema = new Schema({
-  callId: { type: String, required: true, index: true },
+  callId: { type: String, required: true, unique: true, index: true },
   guestId: { type: String, required: true },
-  operatorId: { type: String, required: true },
-  startedAt: { type: String, required: true },
-  endedAt: { type: String, default: null },
-  status: { type: String, required: true },
+  operatorId: { type: String },
+  startedAt: { type: Date, default: Date.now },
+  endedAt: { type: Date },
+  status: { type: String },
   guestDeviceType: { type: String },
   guestFcmToken: { type: String },
+  code_confirmed: { type: String, default: '' },
   deleted: { type: Boolean, default: false },
 });
