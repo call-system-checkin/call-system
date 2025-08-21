@@ -53,12 +53,14 @@ export class RoomsController {
 
 
   @Post('create') // This matches the '/rooms/create' endpoint
-  async createRoom(@Body() body: { guestId: string; guestInfo?: any }) {
-    const { guestId, guestInfo } = body;
+  async createRoom(@Body() body: { guestId: string; guestInfo?: any; code_confirmed?: string }) {
+    const { guestId, guestInfo, code_confirmed } = body;
 
     if (!guestId) {
       throw new BadRequestException('guestId is required');
     }
+
+    console.log('[RoomsController] Creating room with code_confirmed:', code_confirmed);
 
     // Generate a timestamp-based callId first
     const timestamp = Date.now();
@@ -104,10 +106,17 @@ export class RoomsController {
     if (guestInfo?.fcmToken) {
       await this.roomsService.saveGuestFcmToken({
         callId,
-        guestId, // Use the original registered guestId from the request
+        guestId,
         fcmToken: guestInfo.fcmToken,
         deviceType: guestInfo.deviceType,
+        code_confirmed: code_confirmed ?? '' // Include code_confirmed here
       });
+    }
+
+    // Store code_confirmed in call history
+    if (code_confirmed) {
+      console.log('[RoomsController] Storing code_confirmed:', code_confirmed);
+      await this.roomsService.storeCodeConfirmed(callId, code_confirmed, guestId);
     }
 
     return {
@@ -224,36 +233,6 @@ async declineCall(@Body() body: { callId: string }) {
     }
   }
 
-  // @Get('debug/test-token')
-  // async debugTestToken() {
-  //   try {
-  //     console.log('🧪 [RoomsController] Testing token generation...');
-      
-  //     const testIdentity = `test-${Date.now()}`;
-  //     const testRoom = `test-room-${Date.now()}`;
-      
-  //     const token = this.roomsService.generateAccessToken(testIdentity, testRoom);
-      
-  //     return {
-  //       success: true,
-  //       debug: {
-  //         identity: testIdentity,
-  //         room: testRoom,
-  //         token: token.substring(0, 50) + '...',
-  //         tokenLength: token.length,
-  //         tokenValid: token.startsWith('eyJ'),
-  //         fullToken: token // Remove this in production
-  //       }
-  //     };
-  //   } catch (error) {
-  //     console.error('🧪 [RoomsController] Token generation test failed:', error);
-  //     return {
-  //       success: false,
-  //       error: error.message,
-  //       stack: error.stack
-  //     };
-  //   }
-  // }
 
   @Get('guest-info/:callId')
   async getGuestInfo(@Param('callId') callId: string) {
@@ -347,81 +326,61 @@ async hardDeleteHistory(@Param('id') id: string) {
   return { success: true, message: 'Call history hard deleted.' };
 }
 
-  // Temporary debug endpoint - remove in production
-  // @Get('debug/database')
-  // async debugDatabase() {
-  //   try {
-  //     console.log('[RoomsController] Debug database check...');
-      
-  //     // Check database connection
-  //     const connectionState = this.roomsService.callHistoryModel.db.readyState;
-  //     const dbName = this.roomsService.callHistoryModel.db.name;
-  //     const collectionName = this.roomsService.callHistoryModel.collection.name;
-      
-  //     // Count total records
-  //     const totalRecords = await this.roomsService.callHistoryModel.countDocuments();
-      
-  //     // Get sample records
-  //     const sampleRecords = await this.roomsService.callHistoryModel.find().limit(3).exec();
-      
-  //     // Try to create a test record
-  //     const testCallId = `debug-test-${Date.now()}`;
-  //     const testRecord = new this.roomsService.callHistoryModel({
-  //       callId: testCallId,
-  //       guestId: 'debug-guest',
-  //       operatorId: 'debug-operator',
-  //       startedAt: new Date().toISOString(),
-  //       status: 'Test',
-  //       guestDeviceType: 'Debug',
-  //       guestFcmToken: 'debug-token'
-  //     });
-      
-  //     const savedTest = await testRecord.save();
-  //     console.log('[RoomsController] Test record saved:', savedTest._id);
-      
-  //     // Clean up test record
-  //     await this.roomsService.callHistoryModel.deleteOne({ _id: savedTest._id });
-      
-  //     return {
-  //       success: true,
-  //       debug: {
-  //         connectionState: connectionState, // 1 = connected, 0 = disconnected, 2 = connecting
-  //         dbName,
-  //         collectionName,
-  //         totalRecords,
-  //         sampleRecords: sampleRecords.map(r => ({
-  //           _id: r._id,
-  //           callId: r.callId,
-  //           guestId: r.guestId,
-  //           startedAt: r.startedAt
-  //         })),
-  //         testRecordCreated: true,
-  //         timestamp: new Date().toISOString()
-  //       }
-  //     };
-  //   } catch (error) {
-  //     console.error('[RoomsController] Debug database error:', error);
-  //     return {
-  //       success: false,
-  //       error: error.message,
-  //       stack: error.stack,
-  //       timestamp: new Date().toISOString()
-  //     };
-  //   }
-  // }
+@Post('store-code-confirmed')
+async storeCodeConfirmed(
+  @Body() body: { callId: string; code_confirmed?: string; guestId?: string },
+  @Req() req: any
+) {
+  checkApiKey(req);
+  if (!body.callId) {
+    return { success: false, message: 'callId required' };
+  }
+  // Upsert code_confirmed into CallHistory (or similar)
+  await this.roomsService.storeCodeConfirmed(body.callId, body.code_confirmed ?? '', body.guestId ?? '');
+  return { success: true };
 }
 
+  @Get('call-info/:callId')
+  async getCallInfo(@Param('callId') callId: string, @Req() req: any) {
+    checkApiKey(req);
+    
+    // First try to find the call history record by callId in database
+    const call = await this.roomsService.getCallHistoryByCallId(callId);
+    
+    if (call) {
+      // Found in database
+      return {
+        success: true,
+        code_confirmed: call.code_confirmed ?? '',
+        guestId: call.guestId ?? '',
+        source: 'database'
+      };
+    }
+    
+    // Not found in database, check in-memory guestFcmMap
+    const guestInfo = await this.roomsService.getGuestInfoByCallId(callId);
+    if (guestInfo && guestInfo.guestId) {
+      console.log('[RoomsController] Found guest info in memory for callId:', callId);
+      return {
+        success: true,
+        code_confirmed: (guestInfo as any).code_confirmed ?? '',
+        guestId: guestInfo.guestId ?? '',
+        source: 'memory'
+      };
+    }
+    
+    // Not found anywhere
+    return { success: false, message: 'call_not_found' };
+  }
 
+ 
+}
 
-
-
-
-
-
-
-
-
-
-
-
+function checkApiKey(req: any) {
+  const DEVICE_API_KEY = process.env.DEVICE_API_KEY || 'your_default_device_api_key';
+  const apiKey = req.headers['x-api-key'];
+  if (!apiKey || apiKey !== DEVICE_API_KEY) {
+    throw new Error('Invalid or missing X-API-KEY');
+  }
+}
 
