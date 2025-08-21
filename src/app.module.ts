@@ -12,6 +12,9 @@ import { AuthModule } from './auth/auth.module';
 import { OperatorsBrowserModule } from './operators-broswer/operators-browser.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { DeviceModule } from './deivce/device.module';
+import { ListingModule } from './listing/listing.module';
+import { PassportModule } from './passport/passport.module';
+import { ReservationModule } from './reservation/reservation.module';
 
 @Module({
   imports: [
@@ -52,6 +55,9 @@ import { DeviceModule } from './deivce/device.module';
     AuthModule,
     OperatorsBrowserModule,
     DeviceModule,
+    ListingModule,
+    PassportModule,
+    ReservationModule,
   ],
   controllers: [AppController],
   providers: [AppService],
