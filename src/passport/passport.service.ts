@@ -1,11 +1,13 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { CloudinaryService } from '../common/cloudinary.service';
 
 @Injectable()
 export class PassportService {
   constructor(
-    @InjectModel('Passport') private passportModel: Model<any>
+    @InjectModel('Passport') private passportModel: Model<any>,
+    private readonly cloudinaryService: CloudinaryService
   ) {}
 
   async searchPassportById(id: string) {
@@ -19,6 +21,28 @@ export class PassportService {
 
   async createPassport(data: any) {
     try {
+      if (!data) {
+        throw new Error('No data provided for passport creation');
+      }
+      // Handle passport_photo
+      if (data.passport_photo && Buffer.isBuffer(data.passport_photo)) {
+        const result = await this.cloudinaryService.uploadBuffer(
+          data.passport_photo,
+          'passport_photos',
+          'passport_' + Date.now()
+        );
+        data.passport_photo = (result as { secure_url: string }).secure_url;
+      }
+      // Handle selfie_photo
+      if (data.selfie_photo && Buffer.isBuffer(data.selfie_photo)) {
+        const result = await this.cloudinaryService.uploadBuffer(
+          data.selfie_photo,
+          'selfie_photos',
+          'selfie_' + Date.now()
+        );
+        data.selfie_photo = (result as { secure_url: string }).secure_url;
+      }
+      // If already a string (URL), just save it
       return await this.passportModel.create(data);
     } catch (error) {
       console.error('[PassportService] Error creating passport:', error);

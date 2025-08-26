@@ -1,5 +1,6 @@
-import { Controller, Post, Body, Get, Put, Delete, Param, UnauthorizedException, Req } from '@nestjs/common';
+import { Controller, Post, Body, UseInterceptors, UploadedFiles, Get, Put, Delete, Param, UnauthorizedException, Req } from '@nestjs/common';
 import { PassportService } from './passport.service';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 
 const DEVICE_API_KEY = process.env.DEVICE_API_KEY || 'your_default_device_api_key';
 
@@ -34,9 +35,44 @@ export class PassportController {
     }
 
     @Post('create')
-    async createPassport(@Body() body: any, @Req() req: any) {
+    @UseInterceptors(FileFieldsInterceptor([
+        { name: 'passport_photo', maxCount: 1 },
+        { name: 'selfie_photo', maxCount: 1 }
+    ]))
+    async createPassport(
+        @Body() body: any = {},
+        @UploadedFiles() files: { passport_photo?: any[], selfie_photo?: any[] } = {},
+        @Req() req: any
+    ) {
         checkApiKey(req);
-        
+
+        // Accept both undefined and empty body, but check for required fields
+        if (!body || Object.keys(body).length === 0) {
+            return {
+                status: "error",
+                message: "No data provided for passport creation",
+                data: null
+            };
+        }
+
+        // Normalize confirmation_code
+        if (!body.confirmation_code && body.code_confirmed) {
+            body.confirmation_code = body.code_confirmed;
+        }
+
+        if (body.gender) {
+            body.gender = body.gender.toLowerCase();
+        }
+
+        // Accept direct URL or file upload for passport_photo
+        if (!body.passport_photo && files?.passport_photo?.[0]) {
+            body.passport_photo = files.passport_photo[0].buffer;
+        }
+        // Accept direct URL or file upload for selfie_photo
+        if (!body.selfie_photo && files?.selfie_photo?.[0]) {
+            body.selfie_photo = files.selfie_photo[0].buffer;
+        }
+
         const passport = await this.passportService.createPassport(body);
         if (passport) {
             return {
@@ -103,3 +139,5 @@ export class PassportController {
             : { status: "error", message: "delete_failed" };
     }
 }
+
+
