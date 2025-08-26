@@ -15,12 +15,14 @@ export class ReservationService {
     const reservation = await this.reservationModel
       .findOne({ code_confirmed, status: { $ne: 'Deleted' } })
       .populate('listing_id')
-      .populate('passport_ids')
-      .exec();
+      .exec(); // Remove .populate('passport_ids')
 
     if (!reservation) return null;
 
     const listing = reservation.listing_id;
+
+    // Find all passports with matching confirmation_code
+    const passports = await this.passportModel.find({ confirmation_code: code_confirmed }).exec();
 
     return {
       status: "success",
@@ -37,7 +39,7 @@ export class ReservationService {
           signature_url: reservation.signature,
           passport_approved: reservation.passport_approved || false,
           allowed_representative: listing?.allowed_representatives?.length > 0 || false,
-          need_passport_for_japanese: listing?.need_password_for_japanese === 1 || false,
+          need_passport_for_japanese: listing?.need_passport_for_japanese === 1 || false,
           number_of_guest: reservation.number_of_guests,
           label_number_of_guest: reservation.label_number_of_guests,
           passport_required_fields: listing?.passport_required_fields || {},
@@ -47,14 +49,14 @@ export class ReservationService {
           apartment_name: listing.apartment_name ?? null,
           room_num: listing.room_num ?? null,
           passport_option: listing.passport_option ?? null,
-          need_passport_for_japanese: listing.need_password_for_japanese ?? null,
+          need_passport_for_japanese: listing.need_passport_for_japanese ?? null,
           allowed_representatives: listing.allowed_representatives ?? [],
           passport_required_fields: listing.passport_required_fields ?? {}
         }] : [],
-        passports: reservation.passport_ids?.map(passport => ({
+        passports: passports.map(passport => ({
           id: passport.id,
           full_name: passport.full_name,
-          gender: passport.gender,
+          gender: (passport.gender || '').toLowerCase(),
           occupation: passport.occupation,
           age: passport.age,
           phone_number: passport.phone_number,
@@ -63,9 +65,9 @@ export class ReservationService {
           address: passport.address,
           previous_stay_location: passport.previous_stay_location,
           next_stay_location: passport.next_stay_location,
-          passport_url: passport.passport_url,
+          passport_url: passport.passport_photo ?? passport.passport_url ?? null,
           selfie_photo: passport.selfie_photo
-        })) || []
+        }))
       }
     };
   }
@@ -80,7 +82,7 @@ export class ReservationService {
           apartment_name: 'Default Apartment',
           room_num: null,
           passport_option: 'optional',
-          need_password_for_japanese: 0,
+          need_passport_for_japanese: 0,
           allowed_representatives: [],
           passport_required_fields: {
             full_name: false,
@@ -179,6 +181,42 @@ export class ReservationService {
     } catch (error) {
       console.error('[ReservationService] Error linking passport:', error);
       return false;
+    }
+  }
+
+  // Create and link a passport to reservation by code_confirmed
+  async linkPassportByCodeConfirmed(code_confirmed: string, passport_data: any) {
+    try {
+      // Create passport with code_confirmed field
+      const passport = await this.passportModel.create({
+        ...passport_data,
+        code_confirmed
+      });
+      // Link passport to reservation
+      await this.reservationModel.updateOne(
+        { code_confirmed },
+        { $addToSet: { passport_ids: passport._id } }
+      );
+      return true;
+    } catch (error) {
+      console.error('[ReservationService] Error linking passport by code_confirmed:', error);
+      return false;
+    }
+  }
+
+  // Get all passports linked to a reservation by code_confirmed
+  async getPassportsByCodeConfirmed(code_confirmed: string) {
+    try {
+      // Find reservation by code_confirmed
+      const reservation = await this.reservationModel
+        .findOne({ code_confirmed })
+        .populate('passport_ids')
+        .exec();
+      if (!reservation) return [];
+      return reservation.passport_ids || [];
+    } catch (error) {
+      console.error('[ReservationService] Error fetching passports by code_confirmed:', error);
+      return [];
     }
   }
 

@@ -24,8 +24,15 @@ export class ReservationController {
         
         const result = await this.reservationService.searchReservation(body.code_confirmed);
         if (result) {
-            return result;
+            return result; // Just return the result from the service
         }
+        // const passports = await this.reservationService.getPassportsByCodeConfirmed(body.code_confirmed);
+        // if (result) {
+        //     return {
+        //         ...result,
+        //         passports // Add passports to response
+        //     };
+        // }
         return {
             status: "error",
             message: "reservation_not_found",
@@ -117,12 +124,12 @@ export class ReservationController {
 
     @Post('link-passport')
     async linkPassport(
-        @Body() body: { code_confirmed: string; passport_id: string },
+        @Body() body: { code_confirmed: string; passport_data: any },
         @Req() req: any
     ) {
         checkApiKey(req);
-        
-        const success = await this.reservationService.linkPassportToReservation(body.code_confirmed, body.passport_id);
+        // Link passport by code_confirmed instead of passport_id
+        const success = await this.reservationService.linkPassportByCodeConfirmed(body.code_confirmed, body.passport_data);
         return {
             status: success ? "success" : "error",
             message: success ? "passport_linked" : "linking_failed",
@@ -180,3 +187,4 @@ export class ReservationController {
             : { status: "error", message: "delete_failed" };
     }
 }
+        
