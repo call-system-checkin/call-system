@@ -14,8 +14,9 @@ async function bootstrap() {
   //   crossOrigin: 'anonymous',
   // });
   const app = await NestFactory.create(AppModule);
+  app.setGlobalPrefix('api');
   app.enableCors({
-    origin: process.env.NEXT_PUBLIC_APP_URL?.split(',') || ['http://localhost:3001'],
+    origin: process.env.NEXT_PUBLIC_APP_URL?.split(',') || ['https://app.kimtry.blog', 'https://testing.loca.lt', 'http://localhost:3001'],
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'User-Agent', 'X-API-KEY'],
     credentials: true,
