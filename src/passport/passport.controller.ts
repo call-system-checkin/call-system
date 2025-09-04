@@ -84,21 +84,29 @@ export class PassportController {
         { name: 'selfie_photo', maxCount: 1 }
     ]))
     async uploadImages(
-        @Body() body: { passport_id: string },
+        @Body() body: { id: string },
         @UploadedFiles() files: { passport_photo?: any[], selfie_photo?: any[] } = {},
         @Req() req: any
     ) {
         checkApiKey(req);
 
-        if (!body.passport_id) {
+        console.log('[UPLOAD_PASSPORT] Request body:', body);
+        console.log('[UPLOAD_PASSPORT] Files received:', {
+            passport_photo: files.passport_photo ? 'present' : 'missing',
+            selfie_photo: files.selfie_photo ? 'present' : 'missing'
+        });
+
+        if (!body.id) {
+            console.log('[UPLOAD_PASSPORT] Error: id is missing');
             return {
                 status: "error",
-                message: "passport_id is required",
+                message: "id is required",
                 data: null
             };
         }
 
         if (!files.passport_photo && !files.selfie_photo) {
+            console.log('[UPLOAD_PASSPORT] Error: No files provided');
             return {
                 status: "error",
                 message: "At least one image (passport_photo or selfie_photo) is required",
@@ -110,30 +118,48 @@ export class PassportController {
 
         if (files.passport_photo?.[0]) {
             imageFiles.passport_photo = files.passport_photo[0].buffer;
+            console.log('[UPLOAD_PASSPORT] Passport photo size:', files.passport_photo[0].buffer.length);
         }
 
         if (files.selfie_photo?.[0]) {
             imageFiles.selfie_photo = files.selfie_photo[0].buffer;
+            console.log('[UPLOAD_PASSPORT] Selfie photo size:', files.selfie_photo[0].buffer.length);
         }
 
-        const updatedPassport = await this.passportService.uploadPassportImagesByID(
-            body.passport_id,
-            imageFiles
-        );
+        try {
+            console.log('[UPLOAD_PASSPORT] Attempting to upload for id:', body.id);
+            const updatedPassport = await this.passportService.uploadPassportImagesByID(
+                body.id,
+                imageFiles
+            );
 
-        if (updatedPassport) {
+            if (updatedPassport) {
+                console.log('[UPLOAD_PASSPORT] Success: Images uploaded successfully');
+                return {
+                    status: "success",
+                    message: "images_uploaded_successfully",
+                    data: { passport: updatedPassport }
+                };
+            }
+
+            console.log('[UPLOAD_PASSPORT] Error: Service returned null/false');
             return {
-                status: "success",
-                message: "images_uploaded_successfully",
-                data: { passport: updatedPassport }
+                status: "error",
+                message: "passport_not_found_or_upload_failed",
+                data: { id: body.id, reason: "Service returned null" }
+            };
+        } catch (error) {
+            console.error('[UPLOAD_PASSPORT] Exception occurred:', error);
+            return {
+                status: "error",
+                message: "upload_failed_with_exception",
+                data: { 
+                    id: body.id, 
+                    error: error.message,
+                    stack: error.stack 
+                }
             };
         }
-
-        return {
-            status: "error",
-            message: "passport_not_found_or_upload_failed",
-            data: null
-        };
     }
 
     @Get('list')
