@@ -11,11 +11,11 @@ function checkApiKey(req: any) {
   }
 }
 
-@Controller('reservation')
+@Controller('online-checkin')
 export class ReservationController {
     constructor(private readonly reservationService: ReservationService) {}
 
-    @Post('search_reservation')
+    @Post('search_reservations')
     async searchReservation(
         @Body() body: { code_confirmed: string },
         @Req() req: any
