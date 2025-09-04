@@ -9,6 +9,9 @@ cloudinary.config({
 
 @Injectable()
 export class CloudinaryService {
+  deleteImage(publicId: string) {
+    throw new Error('Method not implemented.');
+  }
   async uploadBuffer(buffer: Buffer, folder = 'passports', filename = 'file') {
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
