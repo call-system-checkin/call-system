@@ -35,13 +35,8 @@ export class PassportController {
     }
 
     @Post('create')
-    @UseInterceptors(FileFieldsInterceptor([
-        { name: 'passport_photo', maxCount: 1 },
-        { name: 'selfie_photo', maxCount: 1 }
-    ]))
     async createPassport(
         @Body() body: any = {},
-        @UploadedFiles() files: { passport_photo?: any[], selfie_photo?: any[] } = {},
         @Req() req: any
     ) {
         checkApiKey(req);
@@ -64,14 +59,9 @@ export class PassportController {
             body.gender = body.gender.toLowerCase();
         }
 
-        // Accept direct URL or file upload for passport_photo
-        if (!body.passport_photo && files?.passport_photo?.[0]) {
-            body.passport_photo = files.passport_photo[0].buffer;
-        }
-        // Accept direct URL or file upload for selfie_photo
-        if (!body.selfie_photo && files?.selfie_photo?.[0]) {
-            body.selfie_photo = files.selfie_photo[0].buffer;
-        }
+        // Remove image handling - images will be uploaded separately
+        delete body.passport_photo;
+        delete body.selfie_photo;
 
         const passport = await this.passportService.createPassport(body);
         if (passport) {
@@ -84,6 +74,64 @@ export class PassportController {
         return {
             status: "error",
             message: "passport_creation_failed",
+            data: null
+        };
+    }
+
+    @Post('upload-images')
+    @UseInterceptors(FileFieldsInterceptor([
+        { name: 'passport_photo', maxCount: 1 },
+        { name: 'selfie_photo', maxCount: 1 }
+    ]))
+    async uploadImages(
+        @Body() body: { passport_id: string },
+        @UploadedFiles() files: { passport_photo?: any[], selfie_photo?: any[] } = {},
+        @Req() req: any
+    ) {
+        checkApiKey(req);
+
+        if (!body.passport_id) {
+            return {
+                status: "error",
+                message: "passport_id is required",
+                data: null
+            };
+        }
+
+        if (!files.passport_photo && !files.selfie_photo) {
+            return {
+                status: "error",
+                message: "At least one image (passport_photo or selfie_photo) is required",
+                data: null
+            };
+        }
+
+        const imageFiles: { passport_photo?: Buffer, selfie_photo?: Buffer } = {};
+
+        if (files.passport_photo?.[0]) {
+            imageFiles.passport_photo = files.passport_photo[0].buffer;
+        }
+
+        if (files.selfie_photo?.[0]) {
+            imageFiles.selfie_photo = files.selfie_photo[0].buffer;
+        }
+
+        const updatedPassport = await this.passportService.uploadPassportImagesByID(
+            body.passport_id,
+            imageFiles
+        );
+
+        if (updatedPassport) {
+            return {
+                status: "success",
+                message: "images_uploaded_successfully",
+                data: { passport: updatedPassport }
+            };
+        }
+
+        return {
+            status: "error",
+            message: "passport_not_found_or_upload_failed",
             data: null
         };
     }

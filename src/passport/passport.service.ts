@@ -24,25 +24,7 @@ export class PassportService {
       if (!data) {
         throw new Error('No data provided for passport creation');
       }
-      // Handle passport_photo
-      if (data.passport_photo && Buffer.isBuffer(data.passport_photo)) {
-        const result = await this.cloudinaryService.uploadBuffer(
-          data.passport_photo,
-          'passport_photos',
-          'passport_' + Date.now()
-        );
-        data.passport_photo = (result as { secure_url: string }).secure_url;
-      }
-      // Handle selfie_photo
-      if (data.selfie_photo && Buffer.isBuffer(data.selfie_photo)) {
-        const result = await this.cloudinaryService.uploadBuffer(
-          data.selfie_photo,
-          'selfie_photos',
-          'selfie_' + Date.now()
-        );
-        data.selfie_photo = (result as { secure_url: string }).secure_url;
-      }
-      // If already a string (URL), just save it
+      // Remove image handling from create - images will be uploaded separately
       return await this.passportModel.create(data);
     } catch (error) {
       console.error('[PassportService] Error creating passport:', error);
@@ -109,5 +91,67 @@ export class PassportService {
   async deletePassport(id: string) {
     const result = await this.passportModel.deleteOne({ _id: id });
     return result.deletedCount > 0;
+  }
+
+  async updatePassportImages(passportId: string, images: { passport_photo?: string, selfie_photo?: string }) {
+    try {
+      const updateData: any = {};
+      
+      if (images.passport_photo) {
+        updateData.passport_photo = images.passport_photo;
+      }
+      
+      if (images.selfie_photo) {
+        updateData.selfie_photo = images.selfie_photo;
+      }
+
+      return await this.passportModel.findByIdAndUpdate(
+        passportId,
+        updateData,
+        { new: true }
+      );
+    } catch (error) {
+      console.error('[PassportService] Error updating passport images:', error);
+      return null;
+    }
+  }
+
+  async uploadPassportImagesByID(passportId: string, files: { passport_photo?: Buffer, selfie_photo?: Buffer }) {
+    try {
+      // First, verify the passport exists
+      const passport = await this.passportModel.findById(passportId);
+      
+      if (!passport) {
+        throw new Error('Passport not found with provided passport_id');
+      }
+
+      const images: { passport_photo?: string, selfie_photo?: string } = {};
+
+      // Handle passport_photo
+      if (files.passport_photo) {
+        const result = await this.cloudinaryService.uploadBuffer(
+          files.passport_photo,
+          'passport_photos',
+          'passport_' + passportId + '_' + Date.now()
+        );
+        images.passport_photo = (result as { secure_url: string }).secure_url;
+      }
+
+      // Handle selfie_photo
+      if (files.selfie_photo) {
+        const result = await this.cloudinaryService.uploadBuffer(
+          files.selfie_photo,
+          'selfie_photos',
+          'selfie_' + passportId + '_' + Date.now()
+        );
+        images.selfie_photo = (result as { secure_url: string }).secure_url;
+      }
+
+      // Update passport with image URLs using the passport ID
+      return await this.updatePassportImages(passportId, images);
+    } catch (error) {
+      console.error('[PassportService] Error uploading passport images by ID:', error);
+      return null;
+    }
   }
 }

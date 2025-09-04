@@ -15,4 +15,7 @@ export const PassportSchema = new Schema({
   next_stay_location: { type: String, maxlength: 250, default: null },
   passport_photo: { type: String, maxlength: 250, default: null },
   selfie_photo: { type: String, maxlength: 250, default: null },
+  images_updated_at: { type: Date, default: null }
+}, {
+  timestamps: true
 });
