@@ -11,7 +11,7 @@ function checkApiKey(req: any) {
   }
 }
 
-@Controller('passport')
+@Controller('online-checkin')
 export class PassportController {
     constructor(private readonly passportService: PassportService) {}
 
@@ -34,7 +34,7 @@ export class PassportController {
         };
     }
 
-    @Post('create')
+    @Post('save_passport')
     async createPassport(
         @Body() body: any = {},
         @Req() req: any
@@ -78,7 +78,7 @@ export class PassportController {
         };
     }
 
-    @Post('upload-images')
+    @Post('upload_passport')
     @UseInterceptors(FileFieldsInterceptor([
         { name: 'passport_photo', maxCount: 1 },
         { name: 'selfie_photo', maxCount: 1 }
