@@ -90,14 +90,7 @@ export class PassportController {
     ) {
         checkApiKey(req);
 
-        console.log('[UPLOAD_PASSPORT] Request body:', body);
-        console.log('[UPLOAD_PASSPORT] Files received:', {
-            passport_photo: files.passport_photo ? 'present' : 'missing',
-            selfie_photo: files.selfie_photo ? 'present' : 'missing'
-        });
-
         if (!body.id) {
-            console.log('[UPLOAD_PASSPORT] Error: id is missing');
             return {
                 status: "error",
                 message: "id is required",
@@ -106,7 +99,6 @@ export class PassportController {
         }
 
         if (!files.passport_photo && !files.selfie_photo) {
-            console.log('[UPLOAD_PASSPORT] Error: No files provided');
             return {
                 status: "error",
                 message: "At least one image (passport_photo or selfie_photo) is required",
@@ -118,23 +110,19 @@ export class PassportController {
 
         if (files.passport_photo?.[0]) {
             imageFiles.passport_photo = files.passport_photo[0].buffer;
-            console.log('[UPLOAD_PASSPORT] Passport photo size:', files.passport_photo[0].buffer.length);
         }
 
         if (files.selfie_photo?.[0]) {
             imageFiles.selfie_photo = files.selfie_photo[0].buffer;
-            console.log('[UPLOAD_PASSPORT] Selfie photo size:', files.selfie_photo[0].buffer.length);
         }
 
         try {
-            console.log('[UPLOAD_PASSPORT] Attempting to upload for id:', body.id);
             const updatedPassport = await this.passportService.uploadPassportImagesByID(
                 body.id,
                 imageFiles
             );
 
             if (updatedPassport) {
-                console.log('[UPLOAD_PASSPORT] Success: Images uploaded successfully');
                 return {
                     status: "success",
                     message: "images_uploaded_successfully",
@@ -142,11 +130,10 @@ export class PassportController {
                 };
             }
 
-            console.log('[UPLOAD_PASSPORT] Error: Service returned null/false');
             return {
                 status: "error",
                 message: "passport_not_found_or_upload_failed",
-                data: { id: body.id, reason: "Service returned null" }
+                data: { id: body.id }
             };
         } catch (error) {
             console.error('[UPLOAD_PASSPORT] Exception occurred:', error);
@@ -155,8 +142,7 @@ export class PassportController {
                 message: "upload_failed_with_exception",
                 data: { 
                     id: body.id, 
-                    error: error.message,
-                    stack: error.stack 
+                    error: error.message
                 }
             };
         }
@@ -212,100 +198,7 @@ export class PassportController {
             ? { status: "success", message: "deleted" }
             : { status: "error", message: "delete_failed" };
     }
-
-    @Post('test-upload')
-    @UseInterceptors(FileFieldsInterceptor([
-        { name: 'passport_photo', maxCount: 1 },
-        { name: 'selfie_photo', maxCount: 1 }
-    ]))
-    async testUpload(
-        @Body() body: { id: string },
-        @UploadedFiles() files: { passport_photo?: any[], selfie_photo?: any[] } = {},
-        @Req() req: any
-    ) {
-        checkApiKey(req);
-
-        console.log('[TEST_UPLOAD] Starting test upload...');
-        
-        if (!body.id) {
-            return {
-                status: "error",
-                message: "id is required",
-                data: null
-            };
-        }
-
-        try {
-            // Step 1: Check if passport exists
-            console.log('[TEST_UPLOAD] Looking for passport with ID:', body.id);
-            const passport = await this.passportService.getPassportById(body.id);
-            
-            if (!passport) {
-                console.log('[TEST_UPLOAD] Passport not found');
-                return {
-                    status: "error",
-                    message: "passport_not_found",
-                    data: { id: body.id }
-                };
-            }
-
-            console.log('[TEST_UPLOAD] Passport found:', passport.full_name);
-
-            // Step 2: Check files
-            if (!files.passport_photo && !files.selfie_photo) {
-                return {
-                    status: "error",
-                    message: "no_files_provided",
-                    data: null
-                };
-            }
-
-            console.log('[TEST_UPLOAD] Files received:', {
-                passport_photo: files.passport_photo ? `${files.passport_photo[0].buffer.length} bytes` : 'none',
-                selfie_photo: files.selfie_photo ? `${files.selfie_photo[0].buffer.length} bytes` : 'none'
-            });
-
-            // Step 3: Try to update passport WITHOUT Cloudinary (just dummy URLs)
-            const testImages = {
-                passport_photo: files.passport_photo ? `test_passport_${Date.now()}.jpg` : undefined,
-                selfie_photo: files.selfie_photo ? `test_selfie_${Date.now()}.jpg` : undefined
-            };
-
-            console.log('[TEST_UPLOAD] Attempting database update with test URLs...');
-            const updatedPassport = await this.passportService.updatePassportImages(body.id, testImages);
-
-            if (updatedPassport) {
-                console.log('[TEST_UPLOAD] Database update successful');
-                return {
-                    status: "success",
-                    message: "database_update_successful",
-                    data: { 
-                        passport: updatedPassport,
-                        note: "This was a test - no actual images were uploaded to Cloudinary"
-                    }
-                };
-            } else {
-                console.log('[TEST_UPLOAD] Database update failed');
-                return {
-                    status: "error",
-                    message: "database_update_failed",
-                    data: { id: body.id }
-                };
-            }
-
-        } catch (error) {
-            console.error('[TEST_UPLOAD] Error:', error);
-            return {
-                status: "error",
-                message: "test_failed",
-                data: { 
-                    id: body.id,
-                    error: error.message,
-                    stack: error.stack
-                }
-            };
-        }
-    }
 }
 
+   
 
