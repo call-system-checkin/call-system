@@ -120,7 +120,6 @@ export class PassportService {
     try {
       console.log('[PassportService] Looking for passport with _id:', passportId);
       
-      // Use findById for MongoDB ObjectId or findOne for custom id field
       const passport = await this.passportModel.findById(passportId);
       
       if (!passport) {
@@ -137,26 +136,44 @@ export class PassportService {
 
       // Handle passport_photo
       if (files.passport_photo) {
-        console.log('[PassportService] Uploading passport photo...');
-        const result = await this.cloudinaryService.uploadBuffer(
-          files.passport_photo,
-          'passport_photos',
-          'passport_' + passportId + '_' + Date.now()
-        );
-        images.passport_photo = (result as { secure_url: string }).secure_url;
-        console.log('[PassportService] Passport photo uploaded:', images.passport_photo);
+        try {
+          console.log('[PassportService] Starting Cloudinary upload for passport photo...');
+          console.log('[PassportService] File size:', files.passport_photo.length, 'bytes');
+          
+          const result = await this.cloudinaryService.uploadBuffer(
+            files.passport_photo,
+            'passport_photos',
+            'passport_' + passportId + '_' + Date.now()
+          );
+          
+          console.log('[PassportService] Cloudinary upload result:', result);
+          images.passport_photo = (result as { secure_url: string }).secure_url;
+          console.log('[PassportService] Passport photo uploaded successfully:', images.passport_photo);
+        } catch (cloudinaryError) {
+          console.error('[PassportService] Cloudinary upload failed for passport photo:', cloudinaryError);
+          throw new Error(`Cloudinary upload failed: ${cloudinaryError.message}`);
+        }
       }
 
       // Handle selfie_photo
       if (files.selfie_photo) {
-        console.log('[PassportService] Uploading selfie photo...');
-        const result = await this.cloudinaryService.uploadBuffer(
-          files.selfie_photo,
-          'selfie_photos',
-          'selfie_' + passportId + '_' + Date.now()
-        );
-        images.selfie_photo = (result as { secure_url: string }).secure_url;
-        console.log('[PassportService] Selfie photo uploaded:', images.selfie_photo);
+        try {
+          console.log('[PassportService] Starting Cloudinary upload for selfie photo...');
+          console.log('[PassportService] File size:', files.selfie_photo.length, 'bytes');
+          
+          const result = await this.cloudinaryService.uploadBuffer(
+            files.selfie_photo,
+            'selfie_photos',
+            'selfie_' + passportId + '_' + Date.now()
+          );
+          
+          console.log('[PassportService] Cloudinary upload result:', result);
+          images.selfie_photo = (result as { secure_url: string }).secure_url;
+          console.log('[PassportService] Selfie photo uploaded successfully:', images.selfie_photo);
+        } catch (cloudinaryError) {
+          console.error('[PassportService] Cloudinary upload failed for selfie photo:', cloudinaryError);
+          throw new Error(`Cloudinary upload failed: ${cloudinaryError.message}`);
+        }
       }
 
       // Update passport with image URLs using the passport ID
