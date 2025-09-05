@@ -118,37 +118,53 @@ export class PassportService {
 
   async uploadPassportImagesByID(passportId: string, files: { passport_photo?: Buffer, selfie_photo?: Buffer }) {
     try {
-      // First, verify the passport exists
+      console.log('[PassportService] Looking for passport with _id:', passportId);
+      
+      // Use findById for MongoDB ObjectId or findOne for custom id field
       const passport = await this.passportModel.findById(passportId);
       
       if (!passport) {
+        console.log('[PassportService] Passport not found with _id:', passportId);
         throw new Error('Passport not found with provided passport_id');
       }
+
+      console.log('[PassportService] Found passport:', { 
+        _id: passport._id, 
+        full_name: passport.full_name 
+      });
 
       const images: { passport_photo?: string, selfie_photo?: string } = {};
 
       // Handle passport_photo
       if (files.passport_photo) {
+        console.log('[PassportService] Uploading passport photo...');
         const result = await this.cloudinaryService.uploadBuffer(
           files.passport_photo,
           'passport_photos',
           'passport_' + passportId + '_' + Date.now()
         );
         images.passport_photo = (result as { secure_url: string }).secure_url;
+        console.log('[PassportService] Passport photo uploaded:', images.passport_photo);
       }
 
       // Handle selfie_photo
       if (files.selfie_photo) {
+        console.log('[PassportService] Uploading selfie photo...');
         const result = await this.cloudinaryService.uploadBuffer(
           files.selfie_photo,
           'selfie_photos',
           'selfie_' + passportId + '_' + Date.now()
         );
         images.selfie_photo = (result as { secure_url: string }).secure_url;
+        console.log('[PassportService] Selfie photo uploaded:', images.selfie_photo);
       }
 
       // Update passport with image URLs using the passport ID
-      return await this.updatePassportImages(passportId, images);
+      console.log('[PassportService] Updating passport with images...');
+      const updatedPassport = await this.updatePassportImages(passportId, images);
+      console.log('[PassportService] Passport updated successfully');
+      
+      return updatedPassport;
     } catch (error) {
       console.error('[PassportService] Error uploading passport images by ID:', error);
       return null;
