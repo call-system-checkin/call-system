@@ -133,13 +133,27 @@ export class PassportController {
         if (body.passport_photo && !imageFiles.passport_photo) {
             try {
                 // Remove data URI prefix if present
-                const base64Data = body.passport_photo.replace(/^data:image\/[a-z]+;base64,/, '');
+                let base64Data = body.passport_photo.replace(/^data:image\/[a-z]+;base64,/, '');
+                
+                // Clean base64 string - remove any whitespace, newlines, etc.
+                base64Data = base64Data.replace(/\s/g, '');
+                
+                // More flexible base64 validation
+                if (base64Data.length === 0) {
+                    throw new Error('Empty base64 data');
+                }
+                
+                // Add padding if needed
+                while (base64Data.length % 4) {
+                    base64Data += '=';
+                }
+                
                 imageFiles.passport_photo = Buffer.from(base64Data, 'base64');
             } catch (error) {
                 return {
                     status: "error",
                     message: "Invalid base64 format for passport_photo",
-                    data: null
+                    data: { error: error.message }
                 };
             }
         }
@@ -147,13 +161,27 @@ export class PassportController {
         if (body.selfie_photo && !imageFiles.selfie_photo) {
             try {
                 // Remove data URI prefix if present
-                const base64Data = body.selfie_photo.replace(/^data:image\/[a-z]+;base64,/, '');
+                let base64Data = body.selfie_photo.replace(/^data:image\/[a-z]+;base64,/, '');
+                
+                // Clean base64 string - remove any whitespace, newlines, etc.
+                base64Data = base64Data.replace(/\s/g, '');
+                
+                // More flexible base64 validation
+                if (base64Data.length === 0) {
+                    throw new Error('Empty base64 data');
+                }
+                
+                // Add padding if needed
+                while (base64Data.length % 4) {
+                    base64Data += '=';
+                }
+                
                 imageFiles.selfie_photo = Buffer.from(base64Data, 'base64');
             } catch (error) {
                 return {
                     status: "error",
                     message: "Invalid base64 format for selfie_photo",
-                    data: null
+                    data: { error: error.message }
                 };
             }
         }
@@ -165,13 +193,28 @@ export class PassportController {
             );
 
             if (updatedPassport) {
-                const passportWithId = { ...updatedPassport.toObject(), id: updatedPassport._id };
-                delete passportWithId._id;
-                return {
+                // Build response based on what was uploaded
+                const response: any = {
                     status: "success",
-                    message: "images_uploaded_successfully",
-                    data: { passport: passportWithId }
+                    message: "save_success"
                 };
+
+                const uploadedBoth = imageFiles.passport_photo && imageFiles.selfie_photo;
+
+                if (uploadedBoth) {
+                    // Both images uploaded - use specific URLs
+                    response.passport_photo_url = updatedPassport.passport_photo;
+                    response.selfie_photo_url = updatedPassport.selfie_photo;
+                } else {
+                    // Single image uploaded - use filePath
+                    if (imageFiles.passport_photo) {
+                        response.filePath = updatedPassport.passport_photo;
+                    } else if (imageFiles.selfie_photo) {
+                        response.filePath = updatedPassport.selfie_photo;
+                    }
+                }
+
+                return response;
             }
 
             return {
