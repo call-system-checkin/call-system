@@ -17,22 +17,26 @@ export class ReservationController {
 
     @Post('search_reservations')
     async searchReservation(
-        @Body() body: { code_confirmed: string },
+        @Body() body: { code_confirmed?: string; confirmation_code?: string },
         @Req() req: any
     ) {
         checkApiKey(req);
         
-        const result = await this.reservationService.searchReservation(body.code_confirmed);
+        // Support both field names for flexibility
+        const searchCode = body.code_confirmed || body.confirmation_code;
+        
+        if (!searchCode) {
+            return {
+                status: "error",
+                message: "code_confirmed or confirmation_code is required",
+                data: null
+            };
+        }
+        
+        const result = await this.reservationService.searchReservation(searchCode);
         if (result) {
             return result; // Just return the result from the service
         }
-        // const passports = await this.reservationService.getPassportsByCodeConfirmed(body.code_confirmed);
-        // if (result) {
-        //     return {
-        //         ...result,
-        //         passports // Add passports to response
-        //     };
-        // }
         return {
             status: "error",
             message: "reservation_not_found",

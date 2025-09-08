@@ -10,19 +10,27 @@ export class ReservationService {
     @InjectModel('Passport') private passportModel: Model<any>
   ) {}
 
-  async searchReservation(code_confirmed: string) {
-    // Only return non-deleted reservations
-    const reservation = await this.reservationModel
-      .findOne({ code_confirmed, status: { $ne: 'Deleted' } })
+  async searchReservation(searchCode: string) {
+    // Try searching with both code_confirmed and confirmation_code
+    let reservation = await this.reservationModel
+      .findOne({ code_confirmed: searchCode, status: { $ne: 'Deleted' } })
       .populate('listing_id')
-      .exec(); // Remove .populate('passport_ids')
+      .exec();
+
+    // If not found by code_confirmed, try by confirmation_code field
+    if (!reservation) {
+      reservation = await this.reservationModel
+        .findOne({ confirmation_code: searchCode, status: { $ne: 'Deleted' } })
+        .populate('listing_id')
+        .exec();
+    }
 
     if (!reservation) return null;
 
     const listing = reservation.listing_id;
 
     // Find all passports with matching confirmation_code
-    const passports = await this.passportModel.find({ confirmation_code: code_confirmed }).exec();
+    const passports = await this.passportModel.find({ confirmation_code: searchCode }).exec();
 
     return {
       status: "success",
@@ -47,11 +55,7 @@ export class ReservationService {
         },
         listings: listing ? [{
           apartment_name: listing.apartment_name ?? null,
-          room_num: listing.room_num ?? null,
-          passport_option: listing.passport_option ?? null,
-          need_passport_for_japanese: listing.need_passport_for_japanese ?? null,
-          allowed_representatives: listing.allowed_representatives ?? [],
-          passport_required_fields: listing.passport_required_fields ?? {}
+          room_num: listing.room_num ?? null
         }] : [],
         passports: passports.map(passport => ({
           id: passport.id,
