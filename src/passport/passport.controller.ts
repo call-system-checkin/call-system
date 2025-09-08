@@ -21,10 +21,12 @@ export class PassportController {
         
         const passport = await this.passportService.searchPassportById(id);
         if (passport) {
+            const passportWithId = { ...passport.toObject(), id: passport._id };
+            delete passportWithId._id;
             return {
                 status: "success",
                 message: "passport_found",
-                data: { passport }
+                data: { passport: passportWithId }
             };
         }
         return {
@@ -65,10 +67,12 @@ export class PassportController {
 
         const passport = await this.passportService.createPassport(body);
         if (passport) {
+            const passportWithId = { ...passport.toObject(), id: passport._id };
+            delete passportWithId._id;
             return {
                 status: "success",
                 message: "passport_created",
-                data: { passport }
+                data: { passport: passportWithId }
             };
         }
         return {
@@ -84,7 +88,11 @@ export class PassportController {
         { name: 'selfie_photo', maxCount: 1 }
     ]))
     async uploadImages(
-        @Body() body: { id: string },
+        @Body() body: { 
+            id: string,
+            passport_photo?: string,
+            selfie_photo?: string
+        },
         @UploadedFiles() files: { passport_photo?: any[], selfie_photo?: any[] } = {},
         @Req() req: any
     ) {
@@ -98,7 +106,11 @@ export class PassportController {
             };
         }
 
-        if (!files.passport_photo && !files.selfie_photo) {
+        // Check if at least one image is provided (either file or base64)
+        const hasFileUpload = files.passport_photo || files.selfie_photo;
+        const hasBase64Upload = body.passport_photo || body.selfie_photo;
+
+        if (!hasFileUpload && !hasBase64Upload) {
             return {
                 status: "error",
                 message: "At least one image (passport_photo or selfie_photo) is required",
@@ -108,12 +120,42 @@ export class PassportController {
 
         const imageFiles: { passport_photo?: Buffer, selfie_photo?: Buffer } = {};
 
+        // Handle file uploads (priority over base64)
         if (files.passport_photo?.[0]) {
             imageFiles.passport_photo = files.passport_photo[0].buffer;
         }
 
         if (files.selfie_photo?.[0]) {
             imageFiles.selfie_photo = files.selfie_photo[0].buffer;
+        }
+
+        // Handle base64 uploads (only if no file upload for the same field)
+        if (body.passport_photo && !imageFiles.passport_photo) {
+            try {
+                // Remove data URI prefix if present
+                const base64Data = body.passport_photo.replace(/^data:image\/[a-z]+;base64,/, '');
+                imageFiles.passport_photo = Buffer.from(base64Data, 'base64');
+            } catch (error) {
+                return {
+                    status: "error",
+                    message: "Invalid base64 format for passport_photo",
+                    data: null
+                };
+            }
+        }
+
+        if (body.selfie_photo && !imageFiles.selfie_photo) {
+            try {
+                // Remove data URI prefix if present
+                const base64Data = body.selfie_photo.replace(/^data:image\/[a-z]+;base64,/, '');
+                imageFiles.selfie_photo = Buffer.from(base64Data, 'base64');
+            } catch (error) {
+                return {
+                    status: "error",
+                    message: "Invalid base64 format for selfie_photo",
+                    data: null
+                };
+            }
         }
 
         try {
@@ -123,10 +165,12 @@ export class PassportController {
             );
 
             if (updatedPassport) {
+                const passportWithId = { ...updatedPassport.toObject(), id: updatedPassport._id };
+                delete passportWithId._id;
                 return {
                     status: "success",
                     message: "images_uploaded_successfully",
-                    data: { passport: updatedPassport }
+                    data: { passport: passportWithId }
                 };
             }
 
@@ -153,10 +197,15 @@ export class PassportController {
         checkApiKey(req);
         
         const passports = await this.passportService.getAllPassports();
+        const passportsWithId = passports.map(passport => {
+            const passportWithId = { ...passport.toObject(), id: passport._id };
+            delete passportWithId._id;
+            return passportWithId;
+        });
         return {
             status: "success",
             message: "passports_retrieved",
-            data: { passports }
+            data: { passports: passportsWithId }
         };
     }
 
@@ -165,10 +214,15 @@ export class PassportController {
         checkApiKey(req);
         
         const passports = await this.passportService.searchByName(body.name);
+        const passportsWithId = passports.map(passport => {
+            const passportWithId = { ...passport.toObject(), id: passport._id };
+            delete passportWithId._id;
+            return passportWithId;
+        });
         return {
             status: "success",
             message: "passports_found",
-            data: { passports }
+            data: { passports: passportsWithId }
         };
     }
 
@@ -176,18 +230,24 @@ export class PassportController {
     async getPassport(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         const passport = await this.passportService.getPassportById(id);
-        return passport
-            ? { status: "success", data: { passport } }
-            : { status: "error", message: "not_found", data: null };
+        if (passport) {
+            const passportWithId = { ...passport.toObject(), id: passport._id };
+            delete passportWithId._id;
+            return { status: "success", data: { passport: passportWithId } };
+        }
+        return { status: "error", message: "not_found", data: null };
     }
 
     @Put(':id')
     async updatePassport(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         checkApiKey(req);
         const updated = await this.passportService.updatePassport(id, body);
-        return updated
-            ? { status: "success", data: { passport: updated } }
-            : { status: "error", message: "update_failed", data: null };
+        if (updated) {
+            const passportWithId = { ...updated.toObject(), id: updated._id };
+            delete passportWithId._id;
+            return { status: "success", data: { passport: passportWithId } };
+        }
+        return { status: "error", message: "update_failed", data: null };
     }
 
     @Delete(':id')
@@ -198,7 +258,18 @@ export class PassportController {
             ? { status: "success", message: "deleted" }
             : { status: "error", message: "delete_failed" };
     }
+
+    @Delete('all')
+    async deleteAllPassports(@Req() req: any) {
+        checkApiKey(req);
+        const deletedCount = await this.passportService.deleteAllPassports();
+        return {
+            status: "success",
+            message: "all_passports_deleted",
+            data: { deletedCount }
+        };
+    }
 }
 
-   
+
 

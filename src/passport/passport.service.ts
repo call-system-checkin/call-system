@@ -93,6 +93,16 @@ export class PassportService {
     return result.deletedCount > 0;
   }
 
+  async deleteAllPassports() {
+    try {
+      const result = await this.passportModel.deleteMany({});
+      return result.deletedCount;
+    } catch (error) {
+      console.error('[PassportService] Error deleting all passports:', error);
+      return 0;
+    }
+  }
+
   async updatePassportImages(passportId: string, images: { passport_photo?: string, selfie_photo?: string }) {
     try {
       const updateData: any = {};
@@ -155,4 +165,3 @@ export class PassportService {
     }
   }
 }
-     
