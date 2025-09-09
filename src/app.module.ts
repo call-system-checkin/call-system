@@ -15,6 +15,7 @@ import { DeviceModule } from './deivce/device.module';
 import { ListingModule } from './listing/listing.module';
 import { PassportModule } from './passport/passport.module';
 import { ReservationModule } from './reservation/reservation.module';
+import { SignatureModule } from './signature/signature.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { ReservationModule } from './reservation/reservation.module';
     ListingModule,
     PassportModule,
     ReservationModule,
+    SignatureModule,
   ],
   controllers: [AppController],
   providers: [AppService],
