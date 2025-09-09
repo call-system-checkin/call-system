@@ -7,7 +7,8 @@ export class ReservationService {
   constructor(
     @InjectModel('Reservation') private reservationModel: Model<any>,
     @InjectModel('Listing') private listingModel: Model<any>,
-    @InjectModel('Passport') private passportModel: Model<any>
+    @InjectModel('Passport') private passportModel: Model<any>,
+    @InjectModel('Signature') private signatureModel: Model<any>
   ) {}
 
   async searchReservation(searchCode: string) {
@@ -32,6 +33,10 @@ export class ReservationService {
     // Find all passports with matching confirmation_code
     const passports = await this.passportModel.find({ confirmation_code: searchCode }).exec();
 
+    // Find signature for this confirmation code
+    const signatureRecord = await this.signatureModel.findOne({ confirmation_code: searchCode }).exec();
+    const signature_url = signatureRecord?.signature_url || null;
+
     return {
       status: "success",
       message: "reservation_found",
@@ -44,7 +49,7 @@ export class ReservationService {
           guest_name: reservation.guest_name,
           check_in_date: reservation.check_in_date,
           check_out_date: reservation.check_out_date,
-          signature_url: reservation.signature,
+          signature_url: signature_url,
           passport_approved: reservation.passport_approved || false,
           allowed_representative: listing?.allowed_representatives?.length > 0 || false,
           need_passport_for_japanese: listing?.need_passport_for_japanese === 1 || false,
