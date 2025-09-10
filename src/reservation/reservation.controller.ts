@@ -1,6 +1,7 @@
 import { Controller, Post, Body, Get, Put, Delete, Param, UnauthorizedException, Req } from '@nestjs/common';
 import { ReservationService } from './reservation.service';
 import { FeatureCountryList } from './operation/feature_country_list';
+import { FeatureGetKeyRooms } from './operation/feature_get_key_rooms';
 
 
 const DEVICE_API_KEY = process.env.DEVICE_API_KEY || 'your_default_device_api_key';
@@ -105,6 +106,34 @@ export class ReservationController {
     async getCountryList(@Req() req: any) {
         checkApiKey(req);
         return FeatureCountryList.getCountryList();
+    }
+
+    @Post('key-code')
+    async getKeyCode(
+        @Body() body: { confirmation_code: string },
+        @Req() req: any
+    ) {
+        checkApiKey(req);
+        
+        if (!body.confirmation_code) {
+            return {
+                status: "error",
+                message: "confirmation_code is required",
+                data: null
+            };
+        }
+        
+        const result = await this.reservationService.searchReservationWithDoorCode(body.confirmation_code);
+        if (!result || result.status === "error") {
+            return {
+                status: "error",
+                message: "reservation_not_found",
+                data: null
+            };
+        }
+        
+        // Pass the result data to get key codes
+        return FeatureGetKeyRooms.getKeyCodesResponse(result.data);
     }
 
     @Get('list')

@@ -264,4 +264,71 @@ export class ReservationService {
     );
     return result.modifiedCount > 0;
   }
+
+  // Method specifically for key-code endpoint that includes door_code
+  async searchReservationWithDoorCode(searchCode: string) {
+    // Use the same logic as searchReservation but include door_code in listings
+    let reservation = await this.reservationModel
+      .findOne({ code_confirmed: searchCode, status: { $ne: 'Deleted' } })
+      .populate('listing_id')
+      .exec();
+
+    if (!reservation) {
+      reservation = await this.reservationModel
+        .findOne({ confirmation_code: searchCode, status: { $ne: 'Deleted' } })
+        .populate('listing_id')
+        .exec();
+    }
+
+    if (!reservation) return null;
+
+    const listing = reservation.listing_id;
+    const passports = await this.passportModel.find({ confirmation_code: searchCode }).exec();
+    const signatureRecord = await this.signatureModel.findOne({ confirmation_code: searchCode }).exec();
+    const signature_url = signatureRecord?.signature_url || null;
+
+    return {
+      status: "success",
+      message: "reservation_found",
+      data: {
+        reservation: {
+          allowed_video_call: reservation.allowed_video_call || false,
+          reservation_date: reservation.reservation_date?.toISOString().replace('T', ' ').split('.')[0],
+          code_confirmed: reservation.code_confirmed,
+          reference: reservation.reference,
+          guest_name: reservation.guest_name,
+          check_in_date: reservation.check_in_date,
+          check_out_date: reservation.check_out_date,
+          signature_url: signature_url,
+          passport_approved: reservation.passport_approved || false,
+          allowed_representative: listing?.allowed_representatives?.length > 0 || false,
+          need_passport_for_japanese: listing?.need_passport_for_japanese === 1 || false,
+          number_of_guest: reservation.number_of_guests,
+          label_number_of_guest: reservation.label_number_of_guests,
+          passport_required_fields: listing?.passport_required_fields || {},
+          passport_option: listing?.passport_option || 'optional'
+        },
+        listings: listing ? [{
+          apartment_name: listing.apartment_name ?? null,
+          room_num: listing.room_num ?? null,
+          door_code: listing.door_code ?? null  // Include door_code for key-code endpoint
+        }] : [],
+        passports: passports.map(passport => ({
+          id: passport.id,
+          full_name: passport.full_name,
+          gender: (passport.gender || '').toLowerCase(),
+          occupation: passport.occupation,
+          age: passport.age,
+          phone_number: passport.phone_number,
+          passport_no: passport.passport_no,
+          country: passport.country,
+          address: passport.address,
+          previous_stay_location: passport.previous_stay_location,
+          next_stay_location: passport.next_stay_location,
+          passport_url: passport.passport_photo ?? passport.passport_url ?? null,
+          selfie_photo: passport.selfie_photo
+        }))
+      }
+    };
+  }
 }
