@@ -75,7 +75,7 @@ export class ListingController {
     @Get('search-room/:room_num')
     async searchByRoom(@Param('room_num') room_num: string, @Req() req: any) {
         checkApiKey(req);
-        
+
         const listing = await this.listingService.searchByRoomNumber(room_num);
         if (listing) {
             return {
