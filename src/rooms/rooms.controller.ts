@@ -7,7 +7,7 @@ import { Response, Request } from 'express';
 export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 
-  @Get('/history')
+  @Get('history')
   async getCallHistory(
     @Req() req: Request,
     @Res() res: Response,
@@ -293,7 +293,7 @@ async recordCallStart(@Body() body: { callId: string, deviceId: string, operator
   }
 }
 
-@Post('record-end')
+@Post('end-video-call')
 async recordCallEnd(@Body() body: { callId: string, deviceId?: string }) {
   console.log('[RoomsController] recordCallEnd called with:', body);
   
