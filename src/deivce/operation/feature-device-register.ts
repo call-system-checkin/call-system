@@ -14,8 +14,8 @@ export interface RegisteredDevice {
 export class FeatureDeviceRegister {
   private static readonly ENCRYPTION_KEY = process.env.DEVICE_ENCRYPTION_KEY || 'MySuperSecretKey123456789012345689y';
   private static readonly ALGORITHM = 'aes-256-cbc';
-  // private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'https://app.kimtry.blog/api';
-  private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'http://localhost:3001';
+  private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'https://app.kimtry.blog';
+  // private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'http://localhost:3001';
 
 
   /**
