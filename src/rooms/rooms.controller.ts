@@ -3,7 +3,7 @@ import { RoomsService } from './rooms.service';
 import { v4 as uuidv4 } from 'uuid';
 import { Response, Request } from 'express';
 
-@Controller('rooms')
+@Controller('online-checkin')
 export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 
@@ -52,13 +52,13 @@ export class RoomsController {
   }
 
 
-  @Post('create') // This matches the '/rooms/create' endpoint
+  @Post('create-video-room') // This matches the '/rooms/create' endpoint
   async createRoom(@Body() body: { guestId: string; guestInfo?: any; code_confirmed?: string }) {
     const { guestId, guestInfo, code_confirmed } = body;
 
-    if (!guestId) {
-      throw new BadRequestException('guestId is required');
-    }
+    // if (!guestId) {
+    //   throw new BadRequestException('guestId is required');
+    // }
 
     console.log('[RoomsController] Creating room with code_confirmed:', code_confirmed);
 
