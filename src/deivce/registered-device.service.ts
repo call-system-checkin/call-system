@@ -13,7 +13,9 @@ export class RegisteredDeviceService {
   async createRegisteredDevice(deviceData: {
     device_token: string;
     device_name: string;
-    registered_by: string;
+    device_id: string;
+    building_id: string;
+    building_name: string;
     encrypted_payload: string;
   }) {
     try {

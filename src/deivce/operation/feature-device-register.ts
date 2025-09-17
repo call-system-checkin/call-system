@@ -14,23 +14,30 @@ export interface RegisteredDevice {
 export class FeatureDeviceRegister {
   private static readonly ENCRYPTION_KEY = process.env.DEVICE_ENCRYPTION_KEY || 'MySuperSecretKey123456789012345689y';
   private static readonly ALGORITHM = 'aes-256-cbc';
-  private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'https://app.kimtry.blog';
+  private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'https://video-online-check-in.sandbox.airxpress.jp';
   // private static readonly BASE_URL = process.env.DEVICE_AUTH_BASE_URL || 'http://localhost:3001';
 
 
-  /**
-   * Admin creates a new device registration
+  /** 
+   * Admin creates a new device registration with short URL option
    */
   static createDeviceRegistration(deviceName: string, deviceId: string): {
     device_token: string;
     access_url: string;
     qr_data: string;
+    short_url?: string;
   } {
     const deviceToken = this.generateDeviceToken();
     const timestamp = Date.now();
     
-    // Create payload with device info
-    const payload = {
+    // Create minimal payload for URL (only essential data)
+    const urlPayload = {
+      token: deviceToken,
+      ts: timestamp, // shortened timestamp key
+    };
+
+    // Create full payload for storage (complete device info)
+    const fullPayload = {
       device_token: deviceToken,
       device_name: deviceName,
       registered_by: deviceId,
@@ -38,14 +45,22 @@ export class FeatureDeviceRegister {
       expires_at: null, // permanent until revoked
     };
 
-    const encryptedPayload = this.encryptPayload(JSON.stringify(payload));
-    const encodedToken = encodeURIComponent(encryptedPayload);
+    // Use minimal payload for URL to keep it short
+    const encryptedUrlPayload = this.encryptPayload(JSON.stringify(urlPayload));
+    const encodedToken = encodeURIComponent(encryptedUrlPayload);
     const accessUrl = `${this.BASE_URL}?device=${encodedToken}`;
+    
+    // Create an even shorter URL using just the device token (requires backend lookup)
+    const shortUrl = `${this.BASE_URL}?device=${deviceToken}`;
+    
+    // Use full payload for QR code and storage
+    const encryptedFullPayload = this.encryptPayload(JSON.stringify(fullPayload));
     
     return {
       device_token: deviceToken,
       access_url: accessUrl,
-      qr_data: encryptedPayload // This can be used to generate QR code
+      short_url: shortUrl, // New shorter option
+      qr_data: encryptedFullPayload // This can be used to generate QR code
     };
   }
 
@@ -61,29 +76,70 @@ export class FeatureDeviceRegister {
       const decryptedPayload = this.decryptPayload(encryptedToken);
       const deviceInfo = JSON.parse(decryptedPayload);
 
-      // Basic validation
-      if (!deviceInfo.device_token || !deviceInfo.created_at) {
+      // Check if it's a minimal URL payload or full payload
+      if (deviceInfo.token && deviceInfo.ts) {
+        // This is a minimal URL payload - validate basic info
+        const tokenAge = Date.now() - deviceInfo.ts;
+        const maxAge = 365 * 24 * 60 * 60 * 1000; // 1 year
+        if (tokenAge > maxAge) {
+          return { isValid: false, error: 'Device token expired' };
+        }
+
+        return {
+          isValid: true,
+          deviceInfo: {
+            device_token: deviceInfo.token,
+            created_at: new Date(deviceInfo.ts),
+            // Note: device_name and registered_by will need to be fetched from database
+            isMinimalPayload: true
+          }
+        };
+      } else if (deviceInfo.device_token && deviceInfo.created_at) {
+        // This is a full payload - validate complete info
+        const tokenAge = Date.now() - deviceInfo.created_at;
+        const maxAge = 365 * 24 * 60 * 60 * 1000; // 1 year
+        if (tokenAge > maxAge) {
+          return { isValid: false, error: 'Device token expired' };
+        }
+
+        return {
+          isValid: true,
+          deviceInfo: {
+            device_token: deviceInfo.device_token,
+            device_name: deviceInfo.device_name,
+            registered_by: deviceInfo.registered_by,
+            created_at: new Date(deviceInfo.created_at),
+            isMinimalPayload: false
+          }
+        };
+      } else {
         return { isValid: false, error: 'Invalid device token format' };
       }
+    } catch (error) {
+      return { isValid: false, error: 'Invalid or corrupted device token' };
+    }
+  }
 
-      // Check if token is too old (optional safety check)
-      const tokenAge = Date.now() - deviceInfo.created_at;
-      const maxAge = 365 * 24 * 60 * 60 * 1000; // 1 year
-      if (tokenAge > maxAge) {
-        return { isValid: false, error: 'Device token expired' };
+  /**
+   * Validate device using just the device token (requires database lookup)
+   */
+  static validateDeviceByToken(deviceToken: string): {
+    isValid: boolean;
+    deviceToken?: string;
+    error?: string;
+  } {
+    try {
+      // Basic device token format validation
+      if (!deviceToken || !deviceToken.startsWith('DVC_') || deviceToken.length !== 36) {
+        return { isValid: false, error: 'Invalid device token format' };
       }
 
       return {
         isValid: true,
-        deviceInfo: {
-          device_token: deviceInfo.device_token,
-          device_name: deviceInfo.device_name,
-          registered_by: deviceInfo.registered_by,
-          created_at: new Date(deviceInfo.created_at)
-        }
+        deviceToken: deviceToken
       };
     } catch (error) {
-      return { isValid: false, error: 'Invalid or corrupted device token' };
+      return { isValid: false, error: 'Invalid device token' };
     }
   }
 

@@ -5,8 +5,8 @@ import { DeviceService } from './device.service';
 import { DeviceController } from './device.controller';
 import { RoomsModule } from '../rooms/rooms.module';
 import { RegisteredDeviceSchema } from './schema/registered-device.schema';
-import { RegisteredDeviceController } from './registered-device.controller';
 import { RegisteredDeviceService } from './registered-device.service';
+import { RegisteredDeviceController } from './registered-device-controller';
 
 @Module({
   imports: [
