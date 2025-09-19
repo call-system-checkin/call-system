@@ -11,14 +11,14 @@ function checkApiKey(req: any) {
   }
 }
 
-@Controller('device')
+@Controller('online-checkin')
 export class DeviceController {
   constructor(
     private readonly deviceService: DeviceService,
     private readonly roomsService: RoomsService,
   ) {}
 
-  @Post('register')
+  @Post('register_fcm_token')
   async registerDevice(@Body() body: { deviceId: string, guestId: string, deviceType?: string, fcmToken: string }, @Req() req) {
     checkApiKey(req);
     

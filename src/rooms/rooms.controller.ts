@@ -120,19 +120,19 @@ export class RoomsController {
     }
 
     return {
-      success: true,
-      room,
-      callId: callId,
-      tokens: {
-        operatorToken,
-        guestToken,
+      status: "success",
+      message: "video_room_created",
+      videoRoomInfo: {
+        token: guestToken,
+        roomName: room.uniqueName,
+        roomId: room.sid,
+        callId: callId
       },
-      identities: {
-        operatorIdentity: uniqueOperatorId,
-        guestIdentity: guestTokenIdentity
-      },
-      operatorAvailability,
-      guestInfo
+      // operatorInfo: {
+      //   token: operatorToken,
+      //   identity: uniqueOperatorId,
+      //   availableCount: operatorAvailability?.availableOperators?.length || 0
+      // }
     };
   }
 
