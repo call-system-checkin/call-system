@@ -65,7 +65,7 @@ export class DeviceController {
     return { success: true, device };
   }
 
-  @Get('all')
+  @Get('devices/all')
   async getAllDevices(@Req() req) {
     checkApiKey(req);
     
