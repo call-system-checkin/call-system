@@ -292,7 +292,7 @@ export class ReservationService {
       message: "reservation_found",
       data: {
         reservation: {
-          allowed_video_call: reservation.allowed_video_call || false,
+          allowed_video_call: reservation.allowed_video_call || true,
           reservation_date: reservation.reservation_date?.toISOString().replace('T', ' ').split('.')[0],
           code_confirmed: reservation.code_confirmed,
           reference: reservation.reference,
