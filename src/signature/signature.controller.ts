@@ -127,7 +127,7 @@ export class SignatureController {
       : { status: "error", message: "signature_not_found", data: null };
   }
 
-  @Get('list-signature')
+  @Get('signature/list')
   async getAllSignatures(@Req() req: any) {
     checkApiKey(req);
     
@@ -139,7 +139,7 @@ export class SignatureController {
     };
   }
 
-  @Delete(':id')
+  @Delete('signature/:id')
   async deleteSignature(@Param('id') id: string, @Req() req: any) {
     checkApiKey(req);
     
