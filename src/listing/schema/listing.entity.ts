@@ -16,4 +16,5 @@ export const ListingSchema = new Schema({
         country: { type: Boolean, default: false },
         address: { type: Boolean, default: false }
     },
+    allowed_video_call: { type: Boolean, default: true },
 });
