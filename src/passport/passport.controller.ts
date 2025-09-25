@@ -16,7 +16,7 @@ function checkApiKey(req: any) {
 export class PassportController {
     constructor(private readonly passportService: PassportService) {}
 
-    @Get('search/:id')
+    @Get('passport/search/:id')
     async searchPassport(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         
@@ -102,7 +102,7 @@ export class PassportController {
         return await UploadPassport.processImageUpload(body, files, this.passportService);
     }
 
-    @Get('list')
+    @Get('passport/list')
     async listPassports(@Req() req: any) {
         checkApiKey(req);
         
@@ -119,7 +119,7 @@ export class PassportController {
         };
     }
 
-    @Post('search-by-name')
+    @Post('search-passport-by-name')
     async searchByName(@Body() body: { name: string }, @Req() req: any) {
         checkApiKey(req);
         
@@ -136,7 +136,7 @@ export class PassportController {
         };
     }
 
-    @Get(':id')
+    @Get('passport/:id')
     async getPassport(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         const passport = await this.passportService.getPassportById(id);
@@ -148,7 +148,7 @@ export class PassportController {
         return { status: "error", message: "not_found", data: null };
     }
 
-    @Put(':id')
+    @Put('passport/:id')
     async updatePassport(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         checkApiKey(req);
         const updated = await this.passportService.updatePassport(id, body);
@@ -160,7 +160,7 @@ export class PassportController {
         return { status: "error", message: "update_failed", data: null };
     }
 
-    @Delete(':id')
+    @Delete('passport/:id')
     async deletePassport(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         const deleted = await this.passportService.deletePassport(id);
@@ -169,7 +169,7 @@ export class PassportController {
             : { status: "error", message: "delete_failed" };
     }
 
-    @Delete('all')
+    @Delete('all_passport')
     async deleteAllPassports(@Req() req: any) {
         checkApiKey(req);
         const deletedCount = await this.passportService.deleteAllPassports();
