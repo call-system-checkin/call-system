@@ -53,12 +53,43 @@ export class RoomsController {
 
 
   @Post('create-video-room') // This matches the '/rooms/create' endpoint
-  async createRoom(@Body() body: { guestId: string; guestInfo?: any; code_confirmed?: string }) {
-    const { guestId, guestInfo, code_confirmed } = body;
+  async createRoom(@Body() body: { 
+    guestId?: string; 
+    guestInfo?: any; 
+    code_confirmed?: string;
+    device_id?: string;
+    building_id?: string;
+    building_name?: string;
+    confirmation_code?: string;
+    language?: string;
+  }) {
+    // Handle both old and new payload structures
+    let guestId: string;
+    let guestInfo: any = {};
+    let code_confirmed: string | undefined;
 
-    // if (!guestId) {
-    //   throw new BadRequestException('guestId is required');
-    // }
+    if (body.device_id) {
+      // New payload structure from other services
+      guestId = body.device_id;
+      code_confirmed = body.confirmation_code;
+      guestInfo = {
+        language: body.language || 'en',
+        building_id: body.building_id,
+        building_name: body.building_name
+      };
+      console.log('[RoomsController] New payload structure detected:', {
+        device_id: body.device_id,
+        building_id: body.building_id,
+        building_name: body.building_name,
+        confirmation_code: body.confirmation_code,
+        language: body.language
+      });
+    } else {
+      // Original payload structure
+      guestId = body.guestId || '';
+      guestInfo = body.guestInfo || {};
+      code_confirmed = body.code_confirmed;
+    }
 
     console.log('[RoomsController] Creating room with code_confirmed:', code_confirmed);
 
@@ -113,10 +144,24 @@ export class RoomsController {
       });
     }
 
-    // Store code_confirmed in call history
+    // Store code_confirmed in call history and perform reservation search
+    let reservationData = null;
     if (code_confirmed) {
       console.log('[RoomsController] Storing code_confirmed:', code_confirmed);
       await this.roomsService.storeCodeConfirmed(callId, code_confirmed, guestId);
+      
+      // Search for reservation using the confirmation code
+      try {
+        console.log('[RoomsController] Searching reservation with code:', code_confirmed);
+        if (typeof (this.roomsService as any).searchReservation === 'function') {
+          reservationData = await (this.roomsService as any).searchReservation(code_confirmed);
+          console.log('[RoomsController] Reservation search result:', reservationData ? 'found' : 'not found');
+        } else {
+          console.warn('[RoomsController] searchReservation method not available in service');
+        }
+      } catch (error) {
+        console.warn('[RoomsController] Reservation search failed:', error.message);
+      }
     }
 
     return {
@@ -372,6 +417,41 @@ async storeCodeConfirmed(
     // Not found anywhere
     return { success: false, message: 'call_not_found' };
   }
+
+@Post('search_reservations')
+async searchReservations(
+  @Body() body: { code_confirmed: string },
+  @Req() req: any
+) {
+  checkApiKey(req);
+  
+  if (!body.code_confirmed) {
+    return { success: false, message: 'confirmation_code required' };
+  }
+
+  try {
+    console.log('[RoomsController] Searching reservations with code:', body.code_confirmed);
+    const reservationData = await (this.roomsService as any).searchReservation(body.code_confirmed);
+    
+    if (reservationData) {
+      return {
+        status: 'success',
+        data: reservationData
+      };
+    } else {
+      return {
+        status: 'error',
+        message: 'Reservation not found'
+      };
+    }
+  } catch (error) {
+    console.error('[RoomsController] Reservation search error:', error);
+    return {
+      status: 'error',
+      message: 'Error searching reservation'
+    };
+  }
+}
 
  
 }
