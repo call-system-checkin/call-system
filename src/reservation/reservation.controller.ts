@@ -87,7 +87,7 @@ export class ReservationController {
         }
     }
 
-    @Post('cancel')
+    @Post('reservation/cancel')
     async cancelReservation(
         @Body() body: { code_confirmed: string },
         @Req() req: any
@@ -136,7 +136,7 @@ export class ReservationController {
         return FeatureGetKeyRooms.getKeyCodesResponse(result.data);
     }
 
-    @Get('list')
+    @Get('reservation/list')
     async listReservations(@Req() req: any) {
         checkApiKey(req);
         
@@ -148,7 +148,7 @@ export class ReservationController {
         };
     }
 
-    @Get('list-cancelled')
+    @Get('reservation/list-cancelled')
     async listCancelledReservations(@Req() req: any) {
         checkApiKey(req);
         
@@ -177,7 +177,7 @@ export class ReservationController {
         };
     }
 
-    @Get('list-inactive')
+    @Get('reservation/list-inactive')
     async listInactiveReservations(@Req() req: any) {
         checkApiKey(req);
         const reservations = await this.reservationService.getInactiveReservations();
@@ -188,7 +188,7 @@ export class ReservationController {
         };
     }
 
-    @Get(':id')
+    @Get('reservation/:id')
     async getReservation(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         const reservation = await this.reservationService.getReservationById(id);
@@ -197,7 +197,7 @@ export class ReservationController {
             : { status: "error", message: "not_found", data: null };
     }
 
-    @Put(':id')
+    @Put('reservation/:id')
     async updateReservation(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         checkApiKey(req);
         const updated = await this.reservationService.updateReservation(id, body);
@@ -206,7 +206,7 @@ export class ReservationController {
             : { status: "error", message: "update_failed", data: null };
     }
 
-    @Delete(':id')
+    @Delete('reservation/:id')
     async deleteReservation(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         const deleted = await this.reservationService.deleteReservation(id);
@@ -215,7 +215,7 @@ export class ReservationController {
             : { status: "error", message: "delete_failed" };
     }
 
-    @Post(':id/soft-delete')
+    @Post('reservation/:id/soft-delete')
     async softDeleteReservation(@Param('id') id: string, @Req() req: any) {
         checkApiKey(req);
         const result = await this.reservationService.softDeleteReservation(id);
