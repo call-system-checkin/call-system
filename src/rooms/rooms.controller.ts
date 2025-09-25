@@ -1,11 +1,15 @@
 import { Controller, Post, Body, BadRequestException, Get, Param, Res, Req, Delete } from '@nestjs/common';
 import { RoomsService } from './rooms.service';
+import { ReservationService } from '../reservation/reservation.service';
 import { v4 as uuidv4 } from 'uuid';
 import { Response, Request } from 'express';
 
 @Controller('online-checkin')
 export class RoomsController {
-  constructor(private readonly roomsService: RoomsService) {}
+  constructor(
+    private readonly roomsService: RoomsService,
+    private readonly reservationService: ReservationService
+  ) {}
 
   @Get('history')
   async getCallHistory(
@@ -145,7 +149,7 @@ export class RoomsController {
     }
 
     // Store code_confirmed in call history and perform reservation search
-    let reservationData = null;
+    let reservationData: any = null;
     if (code_confirmed) {
       console.log('[RoomsController] Storing code_confirmed:', code_confirmed);
       await this.roomsService.storeCodeConfirmed(callId, code_confirmed, guestId);
@@ -153,12 +157,8 @@ export class RoomsController {
       // Search for reservation using the confirmation code
       try {
         console.log('[RoomsController] Searching reservation with code:', code_confirmed);
-        if (typeof (this.roomsService as any).searchReservation === 'function') {
-          reservationData = await (this.roomsService as any).searchReservation(code_confirmed);
-          console.log('[RoomsController] Reservation search result:', reservationData ? 'found' : 'not found');
-        } else {
-          console.warn('[RoomsController] searchReservation method not available in service');
-        }
+        reservationData = await this.reservationService.searchReservation(code_confirmed);
+        console.log('[RoomsController] Reservation search result:', reservationData ? 'found' : 'not found');
       } catch (error) {
         console.warn('[RoomsController] Reservation search failed:', error.message);
       }
@@ -420,24 +420,26 @@ async storeCodeConfirmed(
 
 @Post('search_reservations')
 async searchReservations(
-  @Body() body: { code_confirmed: string },
+  @Body() body: { code_confirmed?: string; confirmation_code?: string },
   @Req() req: any
 ) {
   checkApiKey(req);
   
-  if (!body.code_confirmed) {
+  // Handle both parameter names for backward compatibility
+  const confirmationCode = body.code_confirmed || body.confirmation_code;
+  
+  if (!confirmationCode) {
     return { success: false, message: 'confirmation_code required' };
   }
 
   try {
-    console.log('[RoomsController] Searching reservations with code:', body.code_confirmed);
-    const reservationData = await (this.roomsService as any).searchReservation(body.code_confirmed);
+    console.log('[RoomsController] Searching reservations with code:', confirmationCode);
     
-    if (reservationData) {
-      return {
-        status: 'success',
-        data: reservationData
-      };
+    // Use the ReservationService to search for reservations
+    const reservationData = await this.reservationService.searchReservation(confirmationCode);
+    
+    if (reservationData && reservationData.status === 'success') {
+      return reservationData; // Return the full response from reservation service
     } else {
       return {
         status: 'error',

@@ -9,11 +9,13 @@ import { ConfigModule } from '@nestjs/config';
 import { TwilioModule } from '../service/twilio/twilio.module';
 import { CallHistorySchema } from './schema/call-history.entity';
 import { DeviceSchema } from 'src/deivce/schema/device.schema';
+import { ReservationModule } from '../reservation/reservation.module';
 
 @Module({
   imports: [
     ConfigModule, // Ensure ConfigModule is imported
     TwilioModule, // Import TwilioModule
+    ReservationModule, // Import ReservationModule to access ReservationService
     MongooseModule.forFeature([
       { name: Room.name, schema: RoomSchema },
       { name: Operator.name, schema: OperatorSchema },
