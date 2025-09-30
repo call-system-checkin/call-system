@@ -17,6 +17,21 @@ export class FeatureGetKeyRooms {
         }
 
         const reservation = data.reservation;
+        
+        // Check if passport is approved first - CRITICAL SECURITY CHECK
+        if (reservation.passport_approved !== true) {
+            console.log('[FeatureGetKeyRooms] Passport not approved for reservation:', reservation.code_confirmed);
+            return {
+                status: "error",
+                message: "passport_not_approved",
+                data: {
+                    passport_approved: reservation.passport_approved || false,
+                    message: "Passport must be approved by operator before accessing room keys",
+                    confirmation_code: reservation.code_confirmed
+                }
+            };
+        }
+
         const listings = data.listings || [];
 
         // Extract check-in and check-out dates
@@ -59,12 +74,16 @@ export class FeatureGetKeyRooms {
             }
         }
 
+        console.log('[FeatureGetKeyRooms] Passport approved, returning room keys for:', reservation.code_confirmed);
+        
         return {
             status: "success",
-            message: "save_success",
+            message: "room_keys_retrieved",
             data: {
                 check_in_date: checkInDate,
                 check_out_date: checkOutDate,
+                passport_approved: true,
+                confirmation_code: reservation.code_confirmed,
                 keys: keys
             }
         };

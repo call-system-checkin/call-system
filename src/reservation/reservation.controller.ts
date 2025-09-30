@@ -2,6 +2,7 @@ import { Controller, Post, Body, Get, Put, Delete, Param, UnauthorizedException,
 import { ReservationService } from './reservation.service';
 import { FeatureCountryList } from './operation/feature_country_list';
 import { FeatureGetKeyRooms } from './operation/feature_get_key_rooms';
+import { FeatureApprovePassport } from './operation/feature_approve_passport';
 
 
 const DEVICE_API_KEY = process.env.DEVICE_API_KEY || 'your_default_device_api_key';
@@ -226,5 +227,35 @@ export class ReservationController {
             ? { status: "success", message: "soft_deleted" }
             : { status: "error", message: "delete_failed" };
     }
-}
+
+    @Post('approve-passport')
+    async approvePassport(
+        @Body() body: { confirmation_code?: string; code_confirmed?: string; approved?: boolean },
+        @Req() req: any
+    ) {
+        checkApiKey(req);
         
+        // Support both field names
+        const confirmationCode = body.confirmation_code || body.code_confirmed;
+        const approved = body.approved !== undefined ? body.approved : true; // Default to true for backward compatibility
+        
+        if (!confirmationCode) {
+            return {
+                status: "error",
+                message: "confirmation_code is required",
+                data: null
+            };
+        }
+        
+        console.log('[ReservationController] Using FeatureApprovePassport for code:', confirmationCode, 'approved:', approved);
+        
+        // Use the feature class
+        const result = await FeatureApprovePassport.updatePassportStatus(this.reservationService, confirmationCode, approved);
+        
+        return {
+            status: result.success ? "success" : "error",
+            message: result.message,
+            data: result.data || null
+        };
+    }
+}

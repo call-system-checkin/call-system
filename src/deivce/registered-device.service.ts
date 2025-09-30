@@ -32,13 +32,27 @@ export class RegisteredDeviceService {
     }
   }
 
-  async getAllRegisteredDevices() {
+  async getAllRegisteredDevices(take: number = 10, skip: number = 0) {
     try {
-      return await this.registeredDeviceModel
+      console.log(`[RegisteredDeviceService] Fetching devices with take=${take}, skip=${skip}`);
+      
+      // Get devices with pagination, sorted by created_at (newest first)
+      const devices = await this.registeredDeviceModel
         .find({ is_active: true })
         .sort({ created_at: -1 })
+        .skip(skip)
+        .limit(take)
         .select('-encrypted_payload') // Don't expose encrypted payload in listings
         .exec();
+      
+      // Get total count for pagination
+      const total = await this.registeredDeviceModel
+        .countDocuments({ is_active: true })
+        .exec();
+      
+      console.log(`[RegisteredDeviceService] Found ${devices.length} devices, total: ${total}`);
+      
+      return { devices, total };
     } catch (error) {
       console.error('[RegisteredDeviceService] Error fetching registered devices:', error);
       throw error;

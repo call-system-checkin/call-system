@@ -63,17 +63,23 @@ export class RegisteredDeviceController {
     }
   }
 
-  @Get('devices')
+    @Get('access/devices')
   async getAllDevices(@Req() req: any) {
     checkApiKey(req);
     
     try {
-      const devices = await this.registeredDeviceService.getAllRegisteredDevices();
+      // Extract pagination parameters from query
+      const take = parseInt(req.query.take as string) || 6; // Default to 10 if not provided
+      const skip = parseInt(req.query.skip as string) || 0;   // Default to 0 if not provided
+      
+      console.log('[RegisteredDeviceController] Getting devices with pagination:', { take, skip });
+      
+      const result = await this.registeredDeviceService.getAllRegisteredDevices(take, skip);
       
       return {
         success: true,
-        total: devices.length,
-        data: devices.map(device => ({
+        total: result.total,
+        data: result.devices.map(device => ({
           device_token: device.device_token,
           device_name: device.device_name,
           device_id: device.device_id,
@@ -83,7 +89,13 @@ export class RegisteredDeviceController {
           created_at: device.created_at,
           last_accessed: device.last_accessed,
           access_count: device.access_count
-        }))
+        })),
+        pagination: { 
+          take, 
+          skip, 
+          count: result.devices.length, 
+          total: result.total 
+        }
       };
     } catch (error) {
       console.error('[RegisteredDeviceController] Failed to get all devices:', error);

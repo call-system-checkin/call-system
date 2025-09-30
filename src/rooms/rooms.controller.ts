@@ -1,6 +1,7 @@
 import { Controller, Post, Body, BadRequestException, Get, Param, Res, Req, Delete } from '@nestjs/common';
 import { RoomsService } from './rooms.service';
 import { ReservationService } from '../reservation/reservation.service';
+import { FeatureApprovePassport } from '../reservation/operation/feature_approve_passport';
 import { v4 as uuidv4 } from 'uuid';
 import { Response, Request } from 'express';
 
@@ -455,6 +456,34 @@ async searchReservations(
   }
 }
 
+@Post('approve-passport')
+async approvePassport(
+  @Body() body: { confirmation_code: string; approved?: boolean },
+  @Req() req: any
+) {
+  checkApiKey(req);
+  
+  const confirmationCode = body.confirmation_code;
+  const approved = body.approved !== undefined ? body.approved : true; // Default to approve
+  
+  if (!confirmationCode) {
+    return { 
+      success: false, 
+      message: 'confirmation_code is required' 
+    };
+  }
+
+  console.log('[RoomsController] Using FeatureApprovePassport for code:', confirmationCode, 'approved:', approved);
+  
+  // Use the feature class - same pattern as ReservationController
+  const result = await FeatureApprovePassport.updatePassportStatus(this.reservationService, confirmationCode, approved);
+  
+  return {
+    success: result.success,
+    message: result.message,
+    data: result.data || null
+  };
+}
  
 }
 

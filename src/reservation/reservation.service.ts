@@ -331,4 +331,40 @@ export class ReservationService {
       }
     };
   }
+
+  // Simple method to update passport approval status
+  async updatePassportStatus(confirmationCode: string, approved: boolean) {
+    try {
+      console.log('[ReservationService] Updating passport status for confirmation code:', confirmationCode, 'to:', approved);
+      
+      // Find and update reservation with passport approval status
+      const result = await this.reservationModel.updateOne(
+        { 
+          $or: [
+            { code_confirmed: confirmationCode },
+            { confirmation_code: confirmationCode }
+          ],
+          status: { $ne: 'Deleted' }
+        },
+        { 
+          $set: { 
+            passport_approved: approved 
+          }
+        }
+      );
+      
+      console.log('[ReservationService] Update result:', result);
+      
+      if (result.modifiedCount > 0) {
+        console.log('[ReservationService] Passport status updated successfully for:', confirmationCode);
+        return true;
+      } else {
+        console.log('[ReservationService] No reservation found for:', confirmationCode);
+        return false;
+      }
+    } catch (error) {
+      console.error('[ReservationService] Error updating passport status:', error);
+      return false;
+    }
+  }
 }
