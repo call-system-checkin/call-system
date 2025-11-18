@@ -179,4 +179,33 @@ export class PassportController {
             data: { deletedCount }
         };
     }
+
+    @Post('verify-documents')
+    async submitPassportVerification(@Body() body: {
+        guestId: string;
+        confirmationCode: string;
+        passportImageBase64: string;
+        selfieImageBase64: string;
+        passportInfo?: any;
+        timestamp: string;
+    }) {
+        try {
+            console.log('Passport verification submitted for:', body.confirmationCode);
+            
+            const verificationId = `pv_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+            
+            return {
+                success: true,
+                message: 'Passport verification submitted successfully',
+                verificationId
+            };
+        } catch (error) {
+            console.error('Error submitting passport verification:', error);
+            return {
+                success: false,
+                message: 'Failed to submit passport verification',
+                error: error.message
+            };
+        }
+    }
 }

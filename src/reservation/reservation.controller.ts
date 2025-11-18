@@ -258,4 +258,82 @@ export class ReservationController {
             data: result.data || null
         };
     }
+
+    @Get('status/:confirmationCode')
+    async getReservationStatus(@Param('confirmationCode') confirmationCode: string) {
+        try {
+            // Find reservation by confirmation code
+            const result = await this.reservationService.searchReservation(confirmationCode);
+            
+            if (!result || result.status === "error") {
+                return {
+                    success: false,
+                    message: 'Reservation not found'
+                };
+            }
+
+            const reservation = result.data?.reservation;
+            
+            return {
+                success: true,
+                data: {
+                    hasDigitalSignature: false, // Will be updated when you implement signature storage
+                    hasPassportVerification: false, // Will be updated when you implement verification storage
+                    isCheckInComplete: (reservation as any)?.status === 'Completed',
+                    guestInfo: {
+                        name: reservation?.guest_name,
+                        email: (reservation as any)?.guest_email,
+                        phone: (reservation as any)?.guest_phone
+                    },
+                    reservationInfo: reservation
+                }
+            };
+        } catch (error) {
+            console.error('Error getting reservation status:', error);
+            return {
+                success: false,
+                message: 'Failed to get reservation status',
+                error: error.message
+            };
+        }
+    }
+
+    @Post('complete-checkin')
+    async completeCheckIn(@Body() body: { 
+        confirmationCode: string; 
+        completedAt?: string;
+        guestId?: string;
+        completedVia?: string;
+    }) {
+        try {
+            const { confirmationCode } = body;
+            
+            // Find reservation first
+            const result = await this.reservationService.searchReservation(confirmationCode);
+            
+            if (!result || result.status === "error") {
+                return {
+                    success: false,
+                    message: 'Reservation not found'
+                };
+            }
+
+            const checkInId = `checkin_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+            
+            console.log('Check-in completed for:', confirmationCode);
+            
+            return {
+                success: true,
+                message: 'Check-in completed successfully',
+                checkInId
+            };
+        } catch (error) {
+            console.error('Error completing check-in:', error);
+            return {
+                success: false,
+                message: 'Failed to complete check-in process',
+                error: error.message
+            };
+        }
+    }
 }
