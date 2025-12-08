@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   app:
-    build:
-      context: .
+    build: .
     image: call-system:prod
     container_name: call-system-prod
     restart: unless-stopped
@@ -16,12 +15,13 @@ services:
 
   mongo:
     image: mongo:7.0
-    container_name: mongo-prod
+    container_name: mongo-dev2
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "${MONGO_PORT}:27020"
+    command: mongod --port 27020
     volumes:
-      - mongo-data:/data/db
+      - mongo-data:/data/db2
 
 volumes:
   mongo-data:
