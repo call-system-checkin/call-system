@@ -28,6 +28,11 @@ export class RegisterGuestDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(6)
+  password?: string;
+
+  @IsOptional()
+  @IsString()
   language?: string;
 
   @IsOptional()

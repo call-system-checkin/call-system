@@ -111,3 +111,18 @@ src/
 ## License
 
 MIT
+
+## Auth and Role Notes
+
+- Controllers split by concern in `src/auth/controllers` (operator, guest, session, profile).
+- Guards (`AuthGuard`, `RolesGuard`) provided by `AuthModule`; decorate handlers with `@Roles` and `UserRole`.
+- Token refresh endpoint: `POST /auth/refresh` with `{ "refresh_token": "<token>" }`.
+- Guest registration payload: `{ name, email?, password?, language? }`.
+- Operator FCM updates require operator role at `POST /auth/fcm-token`.
+
+## Quick Migration Checklist
+
+- Point frontend refresh flow to `/auth/refresh`.
+- Align guest signup to use `name`/`language` instead of `full_name`/`preferred_language`.
+- Use role guards on protected routes; attach JWT `role` claim via `TokenService`.
+- Run backend auth tests: `npm test -- --runInBand --testPathPattern=src/auth`.

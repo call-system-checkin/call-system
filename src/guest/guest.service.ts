@@ -5,9 +5,6 @@ import { Guest } from './schema/guest.schema';
 
 @Injectable()
 export class GuestService {
-  updateFcmToken(arg0: string, fcm_token: string) {
-      throw new Error('Method not implemented.');
-  }
   constructor(
     @InjectModel(Guest.name) private guestModel: Model<Guest>,
   ) {}
@@ -15,6 +12,10 @@ export class GuestService {
   async create(guestData: Partial<Guest>) {
     const guest = new this.guestModel(guestData);
     return guest.save();
+  }
+
+  async findByEmail(email: string): Promise<Guest | null> {
+    return this.guestModel.findOne({ email }).exec();
   }
 
   async findOne(id: string): Promise<Guest | null> {
@@ -35,6 +36,10 @@ export class GuestService {
 
   async update(id: string, updateData: Partial<Guest>): Promise<Guest | null> {
     return this.guestModel.findByIdAndUpdate(id, updateData, { new: true }).exec();
+  }
+
+  async updateFcmToken(guestId: string, fcmToken: string) {
+    await this.update(guestId, { fcmToken });
   }
 
   async delete(id: string): Promise<Guest | null> {

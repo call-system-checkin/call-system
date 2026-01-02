@@ -10,6 +10,9 @@ export class Guest extends Document {
   email?: string; // optional, if guests can provide it
 
   @Prop()
+  password?: string; // hashed password for authenticated guests
+
+  @Prop()
   phone?: string; // optional, for phone-based guests
 
   @Prop()
@@ -20,6 +23,9 @@ export class Guest extends Document {
 
   @Prop()
   fcmToken?: string; // for push notifications
+
+  @Prop()
+  deviceType?: string; // platform info (web/mobile)
 
   @Prop()
   passportInfoId?: string; // reference to passport info (if needed)
